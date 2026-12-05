@@ -2,131 +2,151 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Karaoké Studio</title>
 <style>
-/* VOICE: scène de karaoké, nuit, simple et direct
-   IDEA: un studio de poche : musique → paroles → prise → mix
-   PICTURE: la scène des paroles, grande, au centre
-   COLOUR/TYPE: bordeaux profond, jaune projecteur ; Archivo
-   LAYOUT: une colonne, étapes numérotées, scène collante en haut pendant la prise */
-:root{--bg:#1b0710;--panel:#2a0d19;--ink:#f7eee9;--dim:#b79aa5;--acc:#ffd23f;--line:#47182b}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:760px;margin:auto;padding:16px}
-h1{font-size:32px;line-height:1.05;margin:8px 0 4px}
-h2{font-size:18px;margin:0 0 10px}
-p.s{color:var(--dim);margin:0 0 16px}
-section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+/* VOICE: studio de poche, nuit, direct
+   IDEA: 3 gestes — choisir, chanter, partager ; le reste est rangé
+   PICTURE: plein écran paroles pendant la prise
+   COLOUR/TYPE: bordeaux profond, jaune projecteur, rouge REC ; system-ui
+   LAYOUT: une colonne, gros boutons, barre d'action collée en bas */
+:root{--bg:#1b0710;--panel:#2a0d19;--ink:#f7eee9;--dim:#b79aa5;--acc:#ffd23f;--rec:#ff3b4e;--line:#47182b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+main{max-width:640px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 16px 16px}
+h1{font-size:28px;line-height:1.1;margin:8px 0 14px}
+h2{font-size:17px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h2 i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#1b0710;display:grid;place-items:center;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.s{color:var(--dim);font-size:14px;margin:6px 0 0}
 label{display:block;margin:8px 0}
-input[type=file]{font:inherit;color:var(--dim);max-width:100%}
-textarea{width:100%;min-height:150px;font:15px/1.5 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}
-button{font:600 16px system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#3a1424;color:var(--ink);cursor:pointer;margin:4px 4px 4px 0}
-button.p{background:var(--acc);color:#1b0710;border-color:var(--acc)}
+button,.btn{font:600 16px system-ui,sans-serif;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#3a1424;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.p,.btn.p{background:var(--acc);color:#1b0710;border-color:var(--acc)}
+button.r{background:var(--rec);border-color:var(--rec);color:#fff}
 button:disabled{opacity:.4;cursor:default}
+.wide{width:100%;margin:6px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-#stage{position:sticky;top:0;z-index:2;background:#12040a;border:1px solid var(--line);border-radius:14px;padding:22px 16px;text-align:center;min-height:230px;display:flex;flex-direction:column;justify-content:center;gap:6px}
-#stage .o{color:var(--dim);opacity:.55;font-size:17px;min-height:1.4em}
-#cur{font-size:clamp(24px,6vw,36px);font-weight:800;line-height:1.15;min-height:1.2em;
- background:linear-gradient(90deg,var(--acc) var(--p,0%),var(--ink) var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent}
-#nx{color:var(--ink);opacity:.8;font-size:19px;min-height:1.4em}
-#time{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
-#tap{width:100%;min-height:64px;font-size:20px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+textarea{width:100%;min-height:160px;font:15px/1.5 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}
 input[type=range]{width:100%;accent-color:var(--acc)}
 .row{display:flex;justify-content:space-between;gap:8px;color:var(--dim);font-size:14px}
-#st,#vp{color:var(--acc);font-size:14px;min-height:1.3em}
-#cv{width:180px;aspect-ratio:9/16;border-radius:10px;border:1px solid var(--line);display:block;margin:8px 0}
-#out a{display:block;color:var(--acc);margin:4px 0}
-.srch{display:flex;gap:8px}.srch input{flex:1;font:16px system-ui,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.srch button{margin:0}
-#res{margin-top:8px}
-.it{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;margin:4px 0;padding:8px 12px;font-weight:400}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--dim);min-height:36px;display:flex;align-items:center;font-size:15px}
+.srch{display:flex;gap:8px}
+.srch input{flex:1;font:17px system-ui,sans-serif;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#res{margin-top:6px}
+.it{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font-weight:400;min-height:56px}
 .it b{display:block}.it small{color:var(--dim)}
-.tag{flex:none;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--dim)}.tag.y{background:var(--acc);color:#1b0710}
-#pick{color:var(--acc);margin:8px 0;font-weight:600}
-#stage{position:static;max-height:65vh;justify-content:flex-start;text-align:left;padding:16px}
+.tag{flex:none;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--dim);margin-left:4px}.tag.y{background:var(--acc);color:#1b0710}
+#pick{font-weight:700;font-size:18px;margin:4px 0}
+#pick:empty{display:none}
+#st,#vp,#tst,#jst{color:var(--acc);font-size:14px;margin-top:6px;min-height:1.2em}
+#out a{display:flex;align-items:center;min-height:44px;color:var(--acc)}
+#cv{width:140px;aspect-ratio:9/16;border-radius:10px;border:1px solid var(--line);display:block;margin:10px 0}
+/* barre d'action */
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(27,7,16,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+#bar .in{max-width:640px;margin:auto;display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
+#bar button{min-height:54px;padding:0 6px;font-size:15px;white-space:nowrap}
+/* scène plein écran */
+#stage{display:none}
+body.live #stage{display:flex;position:fixed;inset:0;z-index:50;flex-direction:column;background:#12040a;padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
+body.live{overflow:hidden}
+#shead{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:640px;width:100%;margin:0 auto 8px}
+#stitle{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#smode{flex:none;font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--line)}
+body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.55}}
+#all{flex:1;overflow-y:auto;max-width:640px;width:100%;margin:0 auto;padding:30vh 4px 40vh;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent)}
+#all p.l{margin:0;padding:6px 10px;border-radius:10px;font-size:22px;line-height:1.3;font-weight:600;color:rgba(247,238,233,.55);transition:color .2s,transform .2s}
+#all p.l.on{color:#1b0710;background:var(--acc);font-weight:800}
+#all p.l.gap{height:14px;padding:0}
 #pv,#cur,#nx,#nx2{display:none}
-#all{overflow-y:auto;flex:1;min-height:200px;padding-right:4px}
-#all p.l{margin:0;padding:4px 8px;border-radius:8px;font-size:18px;line-height:1.35;color:var(--ink)}
-#all p.l.on{background:var(--acc);color:#1b0710;font-weight:700}
-#all p.l.gap{height:10px;padding:0}
-summary{cursor:pointer;color:var(--dim);margin:8px 0;min-height:32px}
+#time{text-align:center;color:var(--dim);font-variant-numeric:tabular-nums;margin:8px 0}
+#sctl{max-width:640px;width:100%;margin:0 auto;display:grid;gap:8px}
+#sctl button{min-height:60px;font-size:18px}
+#cd{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;font-weight:900;color:var(--acc);background:rgba(18,4,10,.75);pointer-events:none}
+#cd[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
 <h1>Karaoké Studio</h1>
-<p class="s">Charge un son, lis les paroles en rythme, enregistre ta voix et exporte ta reprise en audio ou en vidéo.</p>
 
-<section>
- <h2>1 · Chercher une musique</h2>
- <form id="sf" class="srch"><input id="q" type="search" placeholder="Titre ou artiste, ex. Alors on danse" autocomplete="off"><button class="p">Chercher</button></form>
+<section class="card">
+ <h2><i>1</i>Choisis ta musique</h2>
+ <form id="sf" class="srch"><input id="q" type="search" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"><button class="p" aria-label="Chercher">🔍</button></form>
  <div id="res"></div>
  <div id="pick"></div>
- <div id="jp" hidden><button id="bJ" class="p">Afficher en romaji</button><button id="bJo">Revenir au japonais</button><div id="jst" class="s" style="color:var(--dim);font-size:14px"></div></div>
- <details id="lyd"><summary>Voir / corriger les paroles</summary>
- <textarea id="ly" placeholder="Les paroles de la musique choisie s’affichent ici. Tu peux aussi coller les tiennes (format LRC ou texte simple, puis « Synchroniser »)."></textarea>
+ <div id="jp" hidden><div class="two"><button id="bJ">Romaji</button><button id="bJo">Japonais</button></div><div id="jst"></div></div>
+ <details id="lyd"><summary>Voir / modifier les paroles</summary>
+ <textarea id="ly" placeholder="Les paroles du titre choisi s’affichent ici. Tu peux aussi coller les tiennes."></textarea>
  </details>
 </section>
 
-<section>
- <h2>2 · L’instru</h2>
- <p class="s" style="margin:0 0 8px">Importe l’instrumentale de ce titre. Si tu n’as que la version originale, coche la case pour atténuer la voix.</p>
+<section class="card">
+ <h2><i>2</i>Ajoute l’instru</h2>
+ <label for="file" class="btn p wide" role="button">Importer l’instru</label>
  <input type="file" id="file" accept="audio/*">
- <label><input type="checkbox" id="rm"> Retirer la voix de ce son (approximatif)</label>
- <button id="dlI" disabled>Télécharger l’instru (WAV)</button>
- <div id="tv" hidden style="border:1px solid var(--acc);border-radius:12px;padding:12px;margin:8px 0">
-  <b>Version courte détectée</b>
-  <p class="s" style="margin:4px 0 8px;font-size:14px">Les paroles viennent de la version longue. Toutes les paroles sont affichées. Pour que la ligne en cours s’allume au bon moment, importe aussi le son complet (la version normale) : l’app retrouve toute seule les passages présents dans ton instru.</p>
-  <input type="file" id="ref" accept="audio/*">
-  <button id="bAr">Remettre les paroles longues</button>
-  <label><div class="row"><span>Décaler les paroles</span><span id="lsL">0 s</span></div><input type="range" id="ls" min="-10" max="10" step="0.1" value="0"></label>
-  <div id="tst" style="color:var(--acc);font-size:14px"></div>
- </div>
- <details id="cut"><summary>Couper une partie (ex. version opening de 1:30)</summary>
- <div class="srch"><input id="ca" placeholder="Début 0:00" inputmode="decimal"><input id="cb" placeholder="Fin 1:30" inputmode="decimal"></div>
- <button id="bC" class="p">Couper</button><button id="bCr">Annuler la coupe</button>
- <p class="s" style="margin:4px 0 0;font-size:14px">L’instru et les paroles sont coupées ensemble, avec un fondu à la fin. Si tu as déjà la version courte, importe-la et utilise « Synchroniser » avec « Ligne pas chantée ».</p>
- </details>
  <div id="st">Aucune instru chargée.</div>
+ <div id="tv" hidden style="border:1px solid var(--acc);border-radius:12px;padding:12px;margin:10px 0">
+  <b>Version courte détectée</b>
+  <p class="s" style="margin:4px 0 8px">Toutes les paroles restent affichées. Pour que la ligne en cours s’allume au bon moment, importe aussi le son complet.</p>
+  <label for="ref" class="btn wide" role="button">Importer le son complet</label>
+  <input type="file" id="ref" accept="audio/*">
+  <button id="bAr" class="wide">Remettre les paroles longues</button>
+  <label><div class="row"><span>Décaler les paroles</span><span id="lsL">0 s</span></div><input type="range" id="ls" min="-10" max="10" step="0.1" value="0"></label>
+  <div id="tst"></div>
+ </div>
+ <details><summary>Options de l’instru</summary>
+  <label><input type="checkbox" id="rm"> Retirer la voix (si tu n’as que la version originale)</label>
+  <label><input type="checkbox" id="hp"> J’ai un casque ou des écouteurs</label>
+  <details id="cut"><summary>Couper une partie</summary>
+   <div class="srch"><input id="ca" placeholder="Début 0:00" inputmode="decimal"><input id="cb" placeholder="Fin 1:30" inputmode="decimal"></div>
+   <div class="two" style="margin-top:8px"><button id="bC">Couper</button><button id="bCr">Annuler</button></div>
+  </details>
+  <button id="dlI" class="wide" disabled>Télécharger l’instru (WAV)</button>
+ </details>
 </section>
 
-<div id="stage">
- <div class="o" id="pv"></div>
- <div id="cur">♪</div>
- <div id="nx"></div>
- <div class="o" id="nx2"></div>
- <div id="all"><p class="s" style="margin:0">Les paroles s’afficheront ici en entier.</p></div>
- <div id="time">0:00 / 0:00</div>
-</div>
-
-<section>
- <h2>3 · Répéter, synchroniser, enregistrer</h2>
- <button id="bL">▶ Écouter</button>
- <button id="bS">⏱ Synchroniser</button>
- <button id="bR" class="p">● Enregistrer</button>
- <button id="bX" disabled>■ Stop</button>
- <button id="tap" class="p" hidden>Tape au début de chaque ligne (ou Espace)</button>
- <button id="skip" hidden style="width:100%">Ligne pas chantée dans cette version → passer</button>
- <label><input type="checkbox" id="hp"> J’ai un casque ou des écouteurs</label>
- <p class="s" style="margin:4px 0 0">Sans casque, l’instru sort du haut-parleur et l’annulation d’écho du téléphone la retire du micro : la prise ne garde que ta voix, et l’instru est remise proprement au mixage. Pose le téléphone devant toi, haut-parleur dégagé.</p>
-</section>
-
-<section id="mix" hidden>
- <h2>4 · Mix et export</h2>
- <label><div class="row"><span>Volume voix</span><span id="vvL">100 %</span></div><input type="range" id="vv" min="0" max="200" value="100"></label>
- <label><div class="row"><span>Volume instru</span><span id="viL">80 %</span></div><input type="range" id="vi" min="0" max="150" value="80"></label>
- <label><div class="row"><span>Écho sur la voix</span><span id="veL">20 %</span></div><input type="range" id="ve" min="0" max="100" value="20"></label>
- <label><div class="row"><span>Décalage voix (si ta voix arrive en retard, va vers le négatif)</span><span id="voL">-80 ms</span></div><input type="range" id="vo" min="-500" max="300" step="10" value="-80"></label>
- <button id="bP">▶ Écouter le mix</button>
- <button id="bO">▶ Ma voix seule</button>
- <button id="bW" class="p">Exporter l’audio (WAV)</button>
- <button id="bV" class="p">Exporter la vidéo</button>
+<section class="card" id="mix" hidden>
+ <h2><i>3</i>Ta prise</h2>
+ <div class="two"><button id="bP" class="p">▶ Écouter</button><button id="bO">Ma voix seule</button></div>
+ <div class="two" style="margin-top:8px"><button id="bV" class="p">Vidéo</button><button id="bW">Audio WAV</button></div>
+ <details><summary>Réglages du mix</summary>
+  <label><div class="row"><span>Volume voix</span><span id="vvL">100 %</span></div><input type="range" id="vv" min="0" max="200" value="100"></label>
+  <label><div class="row"><span>Volume instru</span><span id="viL">80 %</span></div><input type="range" id="vi" min="0" max="150" value="80"></label>
+  <label><div class="row"><span>Écho sur la voix</span><span id="veL">20 %</span></div><input type="range" id="ve" min="0" max="100" value="20"></label>
+  <label><div class="row"><span>Décalage voix (négatif si ta voix est en retard)</span><span id="voL">-80 ms</span></div><input type="range" id="vo" min="-500" max="300" step="10" value="-80"></label>
+ </details>
  <canvas id="cv" width="720" height="1280"></canvas>
  <div id="vp"></div>
  <div id="out"></div>
 </section>
+<p class="s">Sans casque, pose le téléphone devant toi : l’instru est retirée du micro, la prise ne garde que ta voix.</p>
 </main>
+
+<div id="bar"><div class="in">
+ <button id="bL">▶ Écouter</button>
+ <button id="bS">⏱ Caler</button>
+ <button id="bR" class="r">● Enregistrer</button>
+</div></div>
+
+<div id="stage">
+ <div id="shead"><span id="stitle">Karaoké</span><span id="smode">Écoute</span></div>
+ <div id="pv"></div><div id="cur"></div><div id="nx"></div><div id="nx2"></div>
+ <div id="all"></div>
+ <div id="time">0:00 / 0:00</div>
+ <div id="sctl">
+  <button id="tap" class="p" hidden>Tape : la ligne commence</button>
+  <button id="skip" hidden>Ligne pas chantée → passer</button>
+  <button id="bX" class="r">■ Stop</button>
+ </div>
+ <div id="cd" hidden></div>
+</div>
 
 <script>
 {
@@ -333,12 +353,12 @@ const pos=()=>mode&&ac?ac.currentTime-t0:0;
 let onIdx=-2;
 function buildAll(){
  const el=$('all');if(!el)return;onIdx=-2;
- el.innerHTML=lines.length?lines.map((l,i)=>l.x?'<p class="l" data-i="'+i+'">'+esc(l.x)+'</p>':'<p class="l gap" data-i="'+i+'"></p>').join(''):'<p class="s" style="margin:0">Les paroles s’afficheront ici en entier.</p>';
+ el.innerHTML=lines.length?lines.map((l,i)=>l.x?'<p class="l" data-i="'+i+'">'+esc(l.x)+'</p>':'<p class="l gap" data-i="'+i+'"></p>').join(''):'<p class="l">Pas de paroles : cherche un titre ou colle-les dans « Voir / modifier les paroles ».</p>';
 }
 function markAll(i){
  if(i===onIdx)return;const el=$('all'),o=el.querySelector('.on');if(o)o.classList.remove('on');onIdx=i;
  const n=el.querySelector('[data-i="'+i+'"]');if(!n)return;n.classList.add('on');
- if(mode)el.scrollTo({top:Math.max(0,n.offsetTop-el.offsetTop-el.clientHeight/3),behavior:'smooth'});
+ if(mode)el.scrollTo({top:Math.max(0,n.offsetTop-el.offsetTop-el.clientHeight/2+n.offsetHeight/2),behavior:'smooth'});
 }
 function render(p){
  markAll(mode==='sync'?syncIdx-1:idxAt(p));
@@ -357,6 +377,9 @@ function ui(){
  const busy=!!mode;
  ['bL','bS','bR','bP','bO','bW','bV'].forEach(id=>$(id).disabled=busy);
  $('bX').disabled=!busy;$('tap').hidden=$('skip').hidden=mode!=='sync';
+ const live=!!mode&&mode!=='video';document.body.classList.toggle('live',live);document.body.classList.toggle('rec',mode==='rec');
+ $('stitle').textContent=song;$('smode').textContent={listen:'Écoute',sync:'Calage',rec:'● REC',preview:'Ta prise'}[mode]||'';
+ if(live&&mode!=='rec')$('cd').hidden=true;if(live){onIdx=-2;$('all').scrollTop=0}
 }
 function stopAll(){
  const n=nodes;nodes=[];n.forEach(s=>{try{s.stop()}catch(e){}});
@@ -382,7 +405,8 @@ async function go(kind){
   try{stream=await navigator.mediaDevices.getUserMedia({audio:hp?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
   catch(e){return st('Micro refusé ou indisponible. Ouvre l’app en https (ou en local) et autorise le micro.')}
   mode='rec';ui();$('stage').scrollIntoView({behavior:'smooth',block:'start'});
-  for(let n=3;n>0;n--){$('cur').textContent=n;$('cur').style.setProperty('--p','100%');await sleep(800);if(mode!=='rec')return stream.getTracks().forEach(t=>t.stop())}
+  for(let n=3;n>0;n--){$('cd').hidden=false;$('cd').textContent=n;await sleep(800);if(mode!=='rec'){$('cd').hidden=true;return stream.getTracks().forEach(t=>t.stop())}}
+  $('cd').hidden=true;
   chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);mr.onstop=recDone;mr.start();
  }
  const s=ac.createBufferSource();s.buffer=instru;s.connect(ac.destination);
