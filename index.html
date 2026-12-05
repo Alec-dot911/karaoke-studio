@@ -14,6 +14,7 @@
    LAYOUT: une colonne, gros boutons, barre d'action collée en bas */
 :root{--bg:#1b0710;--panel:#2a0d19;--ink:#f7eee9;--dim:#b79aa5;--acc:#ffd23f;--rec:#ff3b4e;--line:#47182b}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 main{max-width:640px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 16px 16px}
 h1{font-size:28px;line-height:1.1;margin:8px 0 14px}
@@ -64,6 +65,14 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
 #all p.l.on{color:#1b0710;background:var(--acc);font-weight:800}
 #all p.l.gap{height:14px;padding:0}
 #pv,#cur,#nx,#nx2{display:none}
+#all{min-height:0}
+.shift{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.stp{display:flex;align-items:center;gap:6px;flex:none}
+.stp button{min-width:48px;padding:0 12px;font-size:20px}
+.stp b{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+.stp.live{justify-content:space-between}
+.stp.live button{font-size:15px;min-height:48px;flex:1}
+.stp.live span{display:grid;text-align:center;line-height:1.2}.stp.live small{color:var(--dim);font-size:12px}
 #time{text-align:center;color:var(--dim);font-variant-numeric:tabular-nums;margin:8px 0}
 #sctl{max-width:640px;width:100%;margin:0 auto;display:grid;gap:8px}
 #sctl button{min-height:60px;font-size:18px}
@@ -83,6 +92,8 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
  <div id="res"></div>
  <div id="pick"></div>
  <div id="jp" hidden><div class="two"><button id="bJ">Romaji</button><button id="bJo">Japonais</button></div><div id="jst"></div></div>
+ <div class="shift"><div><b>Réglage des paroles</b><div class="s" style="margin:0">Si les paroles arrivent trop tôt ou trop tard</div></div>
+  <div class="stp"><button data-sh="-0.5" aria-label="Paroles plus tôt">−</button><b class="shiftL">0,0 s</b><button data-sh="0.5" aria-label="Paroles plus tard">+</button></div></div>
  <details id="lyd"><summary>Voir / modifier les paroles</summary>
  <textarea id="ly" placeholder="Les paroles du titre choisi s’affichent ici. Tu peux aussi coller les tiennes."></textarea>
  </details>
@@ -99,7 +110,6 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
   <label for="ref" class="btn wide" role="button">Importer le son complet</label>
   <input type="file" id="ref" accept="audio/*">
   <button id="bAr" class="wide">Remettre les paroles longues</button>
-  <label><div class="row"><span>Décaler les paroles</span><span id="lsL">0 s</span></div><input type="range" id="ls" min="-10" max="10" step="0.1" value="0"></label>
   <div id="tst"></div>
  </div>
  <details><summary>Options de l’instru</summary>
@@ -142,9 +152,10 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
  <div id="all"></div>
  <div id="time">0:00 / 0:00</div>
  <div id="sctl">
+  <div class="stp live"><button data-sh="-0.5">− Plus tôt</button><span><small>Paroles</small><b class="shiftL">0,0 s</b></span><button data-sh="0.5">Plus tard +</button></div>
   <button id="tap" class="p" hidden>Tape : la ligne commence</button>
   <button id="skip" hidden>Ligne pas chantée → passer</button>
-  <button id="bX" class="r">■ Stop</button>
+  <div class="two"><button id="bPa">⏸ Pause</button><button id="bX" class="r">■ Terminer</button></div>
  </div>
  <div id="cd" hidden></div>
  <button id="go" class="p" hidden>▶ Touche pour lancer l’instru</button>
@@ -259,8 +270,9 @@ function keepLines(f,map){
  for(const l of lines){const t=map?map(l.t):(f(l)?l.t:null);if(t!=null)out.push(lrcTag(Math.max(0,t))+' '+l.x)}
  $('ly').value=out.join('\n');parse();render(pos());
 }
+function setShift(v){lyrShift=Math.max(-30,Math.min(30,Math.round(v*10)/10));const t=(lyrShift>0?'+':lyrShift<0?'−':'')+Math.abs(lyrShift).toFixed(1).replace('.',',')+' s';document.querySelectorAll('.shiftL').forEach(e=>e.textContent=t);onIdx=-2;render(pos())}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sh]');if(b)setShift(lyrShift+ +b.dataset.sh)});
 $('bAr').onclick=()=>{if(lyFull!=null){$('ly').value=lyFull;parse();render(pos());$('tst').textContent='Paroles longues remises.'}};
-$('ls').oninput=()=>{lyrShift=+$('ls').value;$('lsL').textContent=(lyrShift>0?'+':'')+lyrShift+' s';render(pos())};
 $('ref').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;$('tst').textContent='Lecture du son complet…';
  try{refBuf=await AC().decodeAudioData(await f.arrayBuffer())}catch(err){return $('tst').textContent='Impossible de lire ce fichier.'}
@@ -350,7 +362,15 @@ function parse(){
 const synced=()=>lines.length&&lines.every(l=>l.t!=null);
 function idxAt(p){p-=lyrShift;let i=-1;lines.forEach((l,k)=>{if(l.t!=null&&l.t<=p)i=k});return i}
 const txt=l=>l?(l.x||'♪'):'';
-const pos=()=>mode&&ac?ac.currentTime-t0:0;
+let paused=false,pausePos=0,player=null;
+const pos=()=>mode&&ac?(paused?pausePos:ac.currentTime-t0):0;
+function startPlayer(from){const when=ac.currentTime+.05;t0=when-from;nodes=player(from,when)}
+function pauseToggle(){
+ if(!mode||mode==='video'||!ac||!(nodes.length||paused))return;
+ if(!paused){pausePos=pos();paused=true;const n=nodes;nodes=[];n.forEach(s=>{try{s.stop()}catch(e){}});if(mode==='rec'&&mr&&mr.state==='recording')mr.pause()}
+ else{paused=false;ac.resume();if(mode==='rec'&&mr&&mr.state==='paused')mr.resume();startPlayer(pausePos)}
+ ui();
+}
 
 let onIdx=-2;
 function buildAll(){
@@ -380,11 +400,14 @@ function ui(){
  ['bL','bS','bR','bP','bO','bW','bV'].forEach(id=>$(id).disabled=busy);
  $('bX').disabled=!busy;$('tap').hidden=$('skip').hidden=mode!=='sync';
  const live=!!mode&&mode!=='video';document.body.classList.toggle('live',live);document.body.classList.toggle('rec',mode==='rec');
- $('stitle').textContent=song;$('smode').textContent={listen:'Écoute',sync:'Calage',rec:'● REC',preview:'Ta prise'}[mode]||'';
+ $('stitle').textContent=song;$('smode').textContent=paused?'⏸ Pause':({listen:'Écoute',sync:'Calage',rec:'● REC',preview:'Ta prise'}[mode]||'');
+ document.body.classList.toggle('rec',mode==='rec'&&!paused);
+ $('bPa').textContent=paused?'▶ Reprendre':'⏸ Pause';$('bPa').disabled=!(nodes.length||paused);
+ $('bX').textContent=mode==='rec'?'■ Terminer':'■ Fermer';
  if(live&&mode!=='rec')$('cd').hidden=true;if(live){onIdx=-2;$('all').scrollTop=0}
 }
 function stopAll(){
- const n=nodes;nodes=[];n.forEach(s=>{try{s.stop()}catch(e){}});
+ const n=nodes;nodes=[];paused=false;n.forEach(s=>{try{s.stop()}catch(e){}});
  cancelAnimationFrame(raf);
  if(mode==='rec'&&mr&&mr.state!=='inactive')mr.stop();
  if(mode==='sync')writeLRC();
@@ -413,9 +436,8 @@ async function go(kind){
   $('cd').hidden=true;
   chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);mr.onstop=recDone;mr.start();
  }
- const s=ac.createBufferSource();s.buffer=instru;s.connect(ac.destination);
- t0=ac.currentTime+.05;s.start(t0);nodes=[s];s.onended=()=>{if(nodes[0]===s)stopAll()};
- mode=kind;ui();loop();
+ player=(from,when)=>{const s=ac.createBufferSource();s.buffer=instru;s.connect(ac.destination);s.start(when,Math.min(from,instru.duration));s.onended=()=>{if(nodes[0]===s)stopAll()};return[s]};
+ paused=false;startPlayer(0);mode=kind;ui();loop();
 }
 async function ensureRunning(){
  try{await ac.resume()}catch(e){}
@@ -447,10 +469,10 @@ function graph(ctx,dest){
  const e=$('ve').value/100;
  if(e>0){const d=ctx.createDelay(1);d.delayTime.value=.19;const fb=ctx.createGain();fb.gain.value=.3;const w=ctx.createGain();w.gain.value=e*.6;gv.connect(d);d.connect(fb);fb.connect(d);d.connect(w);w.connect(m)}
  const off=$('vo').value/1000;
- return when=>{si.start(when);if(off>=0)sv.start(when+off);else sv.start(when,Math.min(-off,voice.duration));return[si,sv]};
+ return(when,from=0)=>{si.start(when,Math.min(from,instru.duration));const bo=from-off;if(bo>=0)sv.start(when,Math.min(bo,voice.duration));else sv.start(when-bo);return[si,sv]};
 }
-$('bO').onclick=()=>{stopAll();AC().resume();const s=ac.createBufferSource();s.buffer=voice;s.connect(ac.destination);t0=ac.currentTime+.05;s.start(t0);nodes=[s];s.onended=()=>{if(nodes[0]===s)stopAll()};mode='preview';ui();loop()};
-$('bP').onclick=()=>{stopAll();AC().resume();parse();const start=graph(ac,ac.destination);t0=ac.currentTime+.05;nodes=start(t0);nodes[0].onended=()=>{if(mode==='preview')stopAll()};mode='preview';ui();loop()};
+$('bO').onclick=()=>{stopAll();AC().resume();player=(from,when)=>{const s=ac.createBufferSource();s.buffer=voice;s.connect(ac.destination);s.start(when,Math.min(from,voice.duration));s.onended=()=>{if(nodes[0]===s)stopAll()};return[s]};startPlayer(0);mode='preview';ui();loop()};
+$('bP').onclick=()=>{stopAll();AC().resume();parse();player=(from,when)=>{const n=graph(ac,ac.destination)(when,from);n[0].onended=()=>{if(nodes===n)stopAll()};return n};startPlayer(0);mode='preview';ui();loop()};
 
 function wav(b){
  const n=b.length,buf=new ArrayBuffer(44+n*4),v=new DataView(buf),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
@@ -496,7 +518,7 @@ $('bV').onclick=async()=>{
 };
 
 ['vv','vi','ve','vo'].forEach(id=>{const f=()=>$(id+'L').textContent=$(id).value+(id==='vo'?' ms':' %');$(id).oninput=f;f()});
-$('bL').onclick=()=>go('listen');$('bS').onclick=()=>go('sync');$('bR').onclick=()=>go('rec');$('bX').onclick=stopAll;$('tap').onclick=tap;
+$('bL').onclick=()=>go('listen');$('bS').onclick=()=>go('sync');$('bR').onclick=()=>go('rec');$('bX').onclick=stopAll;$('bPa').onclick=pauseToggle;$('tap').onclick=tap;
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&mode==='sync'){e.preventDefault();tap()}});
 $('ly').oninput=()=>{if(!mode){parse();render(0)}};
 }
