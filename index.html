@@ -43,6 +43,12 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .it b{display:block}.it small{color:var(--dim)}
 .tag{flex:none;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--dim)}.tag.y{background:var(--acc);color:#1b0710}
 #pick{color:var(--acc);margin:8px 0;font-weight:600}
+#stage{position:static;max-height:65vh;justify-content:flex-start;text-align:left;padding:16px}
+#pv,#cur,#nx,#nx2{display:none}
+#all{overflow-y:auto;flex:1;min-height:200px;padding-right:4px}
+#all p.l{margin:0;padding:4px 8px;border-radius:8px;font-size:18px;line-height:1.35;color:var(--ink)}
+#all p.l.on{background:var(--acc);color:#1b0710;font-weight:700}
+#all p.l.gap{height:10px;padding:0}
 summary{cursor:pointer;color:var(--dim);margin:8px 0;min-height:32px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -71,7 +77,7 @@ summary{cursor:pointer;color:var(--dim);margin:8px 0;min-height:32px}
  <button id="dlI" disabled>Télécharger l’instru (WAV)</button>
  <div id="tv" hidden style="border:1px solid var(--acc);border-radius:12px;padding:12px;margin:8px 0">
   <b>Version courte détectée</b>
-  <p class="s" style="margin:4px 0 8px;font-size:14px">Les paroles viennent de la version longue. J’ai gardé le début. Pour un calage exact, importe aussi le son complet (la version normale) : l’app retrouve toute seule les passages présents dans ton instru.</p>
+  <p class="s" style="margin:4px 0 8px;font-size:14px">Les paroles viennent de la version longue. Toutes les paroles sont affichées. Pour que la ligne en cours s’allume au bon moment, importe aussi le son complet (la version normale) : l’app retrouve toute seule les passages présents dans ton instru.</p>
   <input type="file" id="ref" accept="audio/*">
   <button id="bAr">Remettre les paroles longues</button>
   <label><div class="row"><span>Décaler les paroles</span><span id="lsL">0 s</span></div><input type="range" id="ls" min="-10" max="10" step="0.1" value="0"></label>
@@ -90,6 +96,7 @@ summary{cursor:pointer;color:var(--dim);margin:8px 0;min-height:32px}
  <div id="cur">♪</div>
  <div id="nx"></div>
  <div class="o" id="nx2"></div>
+ <div id="all"><p class="s" style="margin:0">Les paroles s’afficheront ici en entier.</p></div>
  <div id="time">0:00 / 0:00</div>
 </div>
 
@@ -223,7 +230,7 @@ function checkTV(){
  const last=synced()?lines[lines.length-1].t:0,show=!!instru&&(lyFull!=null||last>instru.duration+10);
  $('tv').hidden=!show;if(!show||lyFull!=null)return;
  lyFull=$('ly').value;
- if(refBuf)align();else{keepLines(l=>l.t<instru.duration-1,0);$('tst').textContent='Début des paroles gardé. Importe le son complet pour un calage exact.'}
+ if(refBuf)align();else{$('ly').value=lyFull;lyFull=null;parse();$('tst').textContent='Toutes les paroles sont affichées. Importe le son complet si tu veux que la ligne en cours s’allume au bon moment.'}
 }
 function keepLines(f,map){
  parse();const out=[];
@@ -316,14 +323,25 @@ function parse(){
   else out.push({t:null,x:l});
  }
  if(out.length&&out.every(o=>o.t!=null))out.sort((a,b)=>a.t-b.t);
- return lines=out;
+ lines=out;buildAll();return lines;
 }
 const synced=()=>lines.length&&lines.every(l=>l.t!=null);
 function idxAt(p){p-=lyrShift;let i=-1;lines.forEach((l,k)=>{if(l.t!=null&&l.t<=p)i=k});return i}
 const txt=l=>l?(l.x||'♪'):'';
 const pos=()=>mode&&ac?ac.currentTime-t0:0;
 
+let onIdx=-2;
+function buildAll(){
+ const el=$('all');if(!el)return;onIdx=-2;
+ el.innerHTML=lines.length?lines.map((l,i)=>l.x?'<p class="l" data-i="'+i+'">'+esc(l.x)+'</p>':'<p class="l gap" data-i="'+i+'"></p>').join(''):'<p class="s" style="margin:0">Les paroles s’afficheront ici en entier.</p>';
+}
+function markAll(i){
+ if(i===onIdx)return;const el=$('all'),o=el.querySelector('.on');if(o)o.classList.remove('on');onIdx=i;
+ const n=el.querySelector('[data-i="'+i+'"]');if(!n)return;n.classList.add('on');
+ if(mode)el.scrollTo({top:Math.max(0,n.offsetTop-el.offsetTop-el.clientHeight/3),behavior:'smooth'});
+}
 function render(p){
+ markAll(mode==='sync'?syncIdx-1:idxAt(p));
  const i=mode==='sync'?syncIdx-1:idxAt(p),c=lines[i];
  $('pv').textContent=txt(lines[i-1]);
  $('cur').textContent=c?txt(c):(mode==='sync'?'Tape quand la 1re ligne commence':'♪');
