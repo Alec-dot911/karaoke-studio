@@ -69,6 +69,11 @@ summary{cursor:pointer;color:var(--dim);margin:8px 0;min-height:32px}
  <input type="file" id="file" accept="audio/*">
  <label><input type="checkbox" id="rm"> Retirer la voix de ce son (approximatif)</label>
  <button id="dlI" disabled>Télécharger l’instru (WAV)</button>
+ <details id="cut"><summary>Couper une partie (ex. version opening de 1:30)</summary>
+ <div class="srch"><input id="ca" placeholder="Début 0:00" inputmode="decimal"><input id="cb" placeholder="Fin 1:30" inputmode="decimal"></div>
+ <button id="bC" class="p">Couper</button><button id="bCr">Annuler la coupe</button>
+ <p class="s" style="margin:4px 0 0;font-size:14px">L’instru et les paroles sont coupées ensemble, avec un fondu à la fin. Si tu as déjà la version courte, importe-la et utilise « Synchroniser » avec « Ligne pas chantée ».</p>
+ </details>
  <div id="st">Aucune instru chargée.</div>
 </section>
 
@@ -87,6 +92,7 @@ summary{cursor:pointer;color:var(--dim);margin:8px 0;min-height:32px}
  <button id="bR" class="p">● Enregistrer</button>
  <button id="bX" disabled>■ Stop</button>
  <button id="tap" class="p" hidden>Tape au début de chaque ligne (ou Espace)</button>
+ <button id="skip" hidden style="width:100%">Ligne pas chantée dans cette version → passer</button>
  <label><input type="checkbox" id="hp"> J’ai un casque ou des écouteurs</label>
  <p class="s" style="margin:4px 0 0">Sans casque, l’instru sort du haut-parleur et l’annulation d’écho du téléphone la retire du micro : la prise ne garde que ta voix, et l’instru est remise proprement au mixage. Pose le téléphone devant toi, haut-parleur dégagé.</p>
 </section>
@@ -131,6 +137,7 @@ async function removeVocals(b){
 async function prepare(){
  if(!orig)return;
  instru=$('rm').checked?await removeVocals(orig):orig;
+ if(cutB>cutA)instru=slice(instru,cutA,cutB);
  let m='Prêt : '+fmt(instru.duration)+($('rm').checked?' · voix atténuée':'');
  if(target&&Math.abs(target-instru.duration)>3)m+=' · ⚠ durée différente des paroles ('+fmt(target)+') : ce n’est peut-être pas la même version, ajuste via « Synchroniser » si ça décale.';
  st(m);$('dlI').disabled=false;render(0);
@@ -152,7 +159,7 @@ async function search(q){
   return}
  found=(await r.json()).filter(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics))
   .sort((a,b)=>(!!b.syncedLyrics)-(!!a.syncedLyrics)).slice(0,8);
- $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?' · '+esc(x.albumName):'')+' · '+fmt(x.duration||0)+'</small></span><span class="tag'+(x.syncedLyrics?' y':'')+'">'+(x.syncedLyrics?'synchro':'texte seul')+'</span>'+(isJP(x.syncedLyrics||x.plainLyrics)?'<span class="tag">japonais</span>':(isJP(x.trackName+x.artistName)?'<span class="tag y">romaji</span>':''))+'</button>').join(''):'<p class="s">Aucun résultat. Essaie « artiste titre ».</p>';
+ $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?' · '+esc(x.albumName):'')+' · '+fmt(x.duration||0)+'</small></span><span class="tag'+(x.syncedLyrics?' y':'')+'">'+(x.syncedLyrics?'synchro':'texte seul')+'</span>'+((x.duration&&x.duration<150)?'<span class="tag y">version courte</span>':'')+(isJP(x.syncedLyrics||x.plainLyrics)?'<span class="tag">japonais</span>':(isJP(x.trackName+x.artistName)?'<span class="tag y">romaji</span>':''))+'</button>').join(''):'<p class="s">Aucun résultat. Essaie « artiste titre ».</p>';
 }
 const isJP=t=>/[぀-ヿ一-鿿]/.test(t||'');
 let kuro=null,jpOrig=null;
@@ -181,6 +188,27 @@ async function toRomaji(){
 }
 $('bJ').onclick=toRomaji;
 $('bJo').onclick=()=>{if(jpOrig){$('ly').value=jpOrig;jpOrig=null;parse();render(pos());$('jst').textContent='Paroles originales.'}};
+const lrcTag=t=>{const m=Math.floor(t/60),s=(t%60).toFixed(2).padStart(5,'0');return '['+String(m).padStart(2,'0')+':'+s+']'};
+const parseT=v=>{v=(v||'').trim().replace(',','.');if(!v)return NaN;const p=v.split(':');return p.length>1?(+p[0])*60+parseFloat(p[1]):parseFloat(v)};
+let cutA=0,cutB=0,lyBeforeCut=null;
+function slice(b,a,e){
+ const sr=b.sampleRate,s0=Math.floor(a*sr),n=Math.max(1,Math.min(b.length,Math.floor(e*sr))-s0);
+ const o=AC().createBuffer(b.numberOfChannels,n,sr),f=Math.min(n,Math.floor(sr*1.5));
+ for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c).slice(s0,s0+n);for(let i=0;i<f;i++)d[n-1-i]*=i/f;o.copyToChannel(d,c)}
+ return o;
+}
+$('bC').onclick=()=>{
+ const a=parseT($('ca').value)||0,e=parseT($('cb').value);
+ if(!orig)return st('Importe d’abord l’instru.');
+ if(!(e>a))return st('La fin doit être après le début (ex. 0:00 et 1:30).');
+ stopAll();
+ if(lyBeforeCut==null)lyBeforeCut=$('ly').value;else $('ly').value=lyBeforeCut;
+ parse();cutA=a;cutB=Math.min(e,orig.duration);target=0;
+ if(synced()){$('ly').value=lines.filter(l=>l.t>=a-.3&&l.t<cutB).map(l=>lrcTag(Math.max(0,l.t-a))+' '+l.x).join('\n');parse()}
+ prepare();
+};
+$('bCr').onclick=()=>{stopAll();cutA=cutB=0;if(lyBeforeCut!=null){$('ly').value=lyBeforeCut;lyBeforeCut=null;parse()}prepare()};
+$('skip').onclick=()=>{if(mode!=='sync'||syncIdx>=lines.length)return;lines[syncIdx].t=null;syncIdx++;if(syncIdx>=lines.length)st('Toutes les lignes sont traitées. Stop pour valider.')};
 $('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
 $('res').onclick=e=>{
  const b=e.target.closest('.it');if(!b)return;const x=found[+b.dataset.i];
@@ -195,6 +223,7 @@ $('res').onclick=e=>{
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
  const nm=f.name.replace(/\.[^.]+$/,'');
+ cutA=cutB=0;lyBeforeCut=null;
  if(!picked){song=nm;search(nm.replace(/[_-]+/g,' ').replace(/\b(instru(mental)?|karaok[eé]|official|audio|lyrics?)\b/gi,'').replace(/[()\[\]]/g,' '))}
  st('Lecture du fichier…');
  try{orig=await AC().decodeAudioData(await f.arrayBuffer());await prepare()}
@@ -234,7 +263,7 @@ function loop(){render(pos());raf=requestAnimationFrame(loop)}
 function ui(){
  const busy=!!mode;
  ['bL','bS','bR','bP','bO','bW','bV'].forEach(id=>$(id).disabled=busy);
- $('bX').disabled=!busy;$('tap').hidden=mode!=='sync';
+ $('bX').disabled=!busy;$('tap').hidden=$('skip').hidden=mode!=='sync';
 }
 function stopAll(){
  const n=nodes;nodes=[];n.forEach(s=>{try{s.stop()}catch(e){}});
@@ -244,8 +273,8 @@ function stopAll(){
  mode=null;ui();
 }
 function writeLRC(){
- const f=t=>{const m=Math.floor(t/60),s=(t%60).toFixed(2).padStart(5,'0');return '['+String(m).padStart(2,'0')+':'+s+']'};
- $('ly').value=lines.map(l=>l.t!=null?f(l.t)+' '+l.x:l.x).join('\n');
+ const keep=lines.some(l=>l.t!=null)?lines.filter(l=>l.t!=null):lines;
+ $('ly').value=keep.map(l=>l.t!=null?lrcTag(l.t)+' '+l.x:l.x).join('\n');
  parse();st(synced()?'Paroles synchronisées ✓':'Synchro incomplète : relance « Synchroniser » pour finir.');
 }
 
