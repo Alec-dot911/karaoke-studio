@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karaoké Studio</title>
+<style>
+/* VOICE: scène de karaoké, nuit, simple et direct
+   IDEA: un studio de poche : musique → paroles → prise → mix
+   PICTURE: la scène des paroles, grande, au centre
+   COLOUR/TYPE: bordeaux profond, jaune projecteur ; Archivo
+   LAYOUT: une colonne, étapes numérotées, scène collante en haut pendant la prise */
+:root{--bg:#1b0710;--panel:#2a0d19;--ink:#f7eee9;--dim:#b79aa5;--acc:#ffd23f;--line:#47182b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{font-size:32px;line-height:1.05;margin:8px 0 4px}
+h2{font-size:18px;margin:0 0 10px}
+p.s{color:var(--dim);margin:0 0 16px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+label{display:block;margin:8px 0}
+input[type=file]{font:inherit;color:var(--dim);max-width:100%}
+textarea{width:100%;min-height:150px;font:15px/1.5 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}
+button{font:600 16px system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#3a1424;color:var(--ink);cursor:pointer;margin:4px 4px 4px 0}
+button.p{background:var(--acc);color:#1b0710;border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#stage{position:sticky;top:0;z-index:2;background:#12040a;border:1px solid var(--line);border-radius:14px;padding:22px 16px;text-align:center;min-height:230px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+#stage .o{color:var(--dim);opacity:.55;font-size:17px;min-height:1.4em}
+#cur{font-size:clamp(24px,6vw,36px);font-weight:800;line-height:1.15;min-height:1.2em;
+ background:linear-gradient(90deg,var(--acc) var(--p,0%),var(--ink) var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent}
+#nx{color:var(--ink);opacity:.8;font-size:19px;min-height:1.4em}
+#time{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+#tap{width:100%;min-height:64px;font-size:20px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.row{display:flex;justify-content:space-between;gap:8px;color:var(--dim);font-size:14px}
+#st,#vp{color:var(--acc);font-size:14px;min-height:1.3em}
+#cv{width:180px;aspect-ratio:9/16;border-radius:10px;border:1px solid var(--line);display:block;margin:8px 0}
+#out a{display:block;color:var(--acc);margin:4px 0}
+.srch{display:flex;gap:8px}.srch input{flex:1;font:16px system-ui,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.srch button{margin:0}
+#res{margin-top:8px}
+.it{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;margin:4px 0;padding:8px 12px;font-weight:400}
+.it b{display:block}.it small{color:var(--dim)}
+.tag{flex:none;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--dim)}.tag.y{background:var(--acc);color:#1b0710}
+#pick{color:var(--acc);margin:8px 0;font-weight:600}
+summary{cursor:pointer;color:var(--dim);margin:8px 0;min-height:32px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Karaoké Studio</h1>
+<p class="s">Charge un son, lis les paroles en rythme, enregistre ta voix et exporte ta reprise en audio ou en vidéo.</p>
+
+<section>
+ <h2>1 · Chercher une musique</h2>
+ <form id="sf" class="srch"><input id="q" type="search" placeholder="Titre ou artiste, ex. Alors on danse" autocomplete="off"><button class="p">Chercher</button></form>
+ <div id="res"></div>
+ <div id="pick"></div>
+ <details id="lyd"><summary>Voir / corriger les paroles</summary>
+ <textarea id="ly" placeholder="Les paroles de la musique choisie s’affichent ici. Tu peux aussi coller les tiennes (format LRC ou texte simple, puis « Synchroniser »)."></textarea>
+ </details>
+</section>
+
+<section>
+ <h2>2 · L’instru</h2>
+ <p class="s" style="margin:0 0 8px">Importe l’instrumentale de ce titre. Si tu n’as que la version originale, coche la case pour atténuer la voix.</p>
+ <input type="file" id="file" accept="audio/*">
+ <label><input type="checkbox" id="rm"> Retirer la voix de ce son (approximatif)</label>
+ <button id="dlI" disabled>Télécharger l’instru (WAV)</button>
+ <div id="st">Aucune instru chargée.</div>
+</section>
+
+<div id="stage">
+ <div class="o" id="pv"></div>
+ <div id="cur">♪</div>
+ <div id="nx"></div>
+ <div class="o" id="nx2"></div>
+ <div id="time">0:00 / 0:00</div>
+</div>
+
+<section>
+ <h2>3 · Répéter, synchroniser, enregistrer</h2>
+ <button id="bL">▶ Écouter</button>
+ <button id="bS">⏱ Synchroniser</button>
+ <button id="bR" class="p">● Enregistrer</button>
+ <button id="bX" disabled>■ Stop</button>
+ <button id="tap" class="p" hidden>Tape au début de chaque ligne (ou Espace)</button>
+ <label><input type="checkbox" id="hp"> J’ai un casque ou des écouteurs</label>
+ <p class="s" style="margin:4px 0 0">Sans casque, l’instru sort du haut-parleur et l’annulation d’écho du téléphone la retire du micro : la prise ne garde que ta voix, et l’instru est remise proprement au mixage. Pose le téléphone devant toi, haut-parleur dégagé.</p>
+</section>
+
+<section id="mix" hidden>
+ <h2>4 · Mix et export</h2>
+ <label><div class="row"><span>Volume voix</span><span id="vvL">100 %</span></div><input type="range" id="vv" min="0" max="200" value="100"></label>
+ <label><div class="row"><span>Volume instru</span><span id="viL">80 %</span></div><input type="range" id="vi" min="0" max="150" value="80"></label>
+ <label><div class="row"><span>Écho sur la voix</span><span id="veL">20 %</span></div><input type="range" id="ve" min="0" max="100" value="20"></label>
+ <label><div class="row"><span>Décalage voix (si ta voix arrive en retard, va vers le négatif)</span><span id="voL">-80 ms</span></div><input type="range" id="vo" min="-500" max="300" step="10" value="-80"></label>
+ <button id="bP">▶ Écouter le mix</button>
+ <button id="bO">▶ Ma voix seule</button>
+ <button id="bW" class="p">Exporter l’audio (WAV)</button>
+ <button id="bV" class="p">Exporter la vidéo</button>
+ <canvas id="cv" width="720" height="1280"></canvas>
+ <div id="vp"></div>
+ <div id="out"></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let ac=null,orig=null,instru=null,song='Ma reprise',lines=[],voice=null,nodes=[],t0=0,mode=null,syncIdx=0,mr=null,stream=null,chunks=[],raf=0;
+const AC=()=>ac||(ac=new(window.AudioContext||window.webkitAudioContext)());
+const st=m=>$('st').textContent=m;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')};
+const safe=s=>s.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'reprise';
+
+async function removeVocals(b){
+ if(b.numberOfChannels<2){st('Fichier mono : la voix ne peut pas être retirée par cette méthode.');return b}
+ const o=new OfflineAudioContext(2,b.length,b.sampleRate),s=o.createBufferSource();s.buffer=b;
+ const sp=o.createChannelSplitter(2),l=o.createGain(),r=o.createGain(),side=o.createGain();r.gain.value=-1;
+ s.connect(sp);sp.connect(l,0);sp.connect(r,1);l.connect(side);r.connect(side);
+ const hp=o.createBiquadFilter();hp.type='highpass';hp.frequency.value=180;side.connect(hp);
+ const mid=o.createGain();mid.gain.value=.5;s.connect(mid);
+ const lp=o.createBiquadFilter();lp.type='lowpass';lp.frequency.value=180;mid.connect(lp);
+ hp.connect(o.destination);lp.connect(o.destination);s.start();
+ return o.startRendering();
+}
+async function prepare(){
+ if(!orig)return;
+ instru=$('rm').checked?await removeVocals(orig):orig;
+ let m='Prêt : '+fmt(instru.duration)+($('rm').checked?' · voix atténuée':'');
+ if(target&&Math.abs(target-instru.duration)>3)m+=' · ⚠ durée différente des paroles ('+fmt(target)+') : ce n’est peut-être pas la même version, ajuste via « Synchroniser » si ça décale.';
+ st(m);$('dlI').disabled=false;render(0);
+}
+let target=0,picked=false,found=[];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function search(q){
+ q=q.trim();if(!q)return;$('q').value=q;
+ $('res').innerHTML='<p class="s">Recherche…</p>';
+ const url='https://lrclib.net/api/search?q='+encodeURIComponent(q);
+ let r=null,err='';
+ for(const u of [url,'https://corsproxy.io/?url='+encodeURIComponent(url)]){
+  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);r=await fetch(u,{signal:c.signal});clearTimeout(t);if(r.ok)break;err='code '+r.status}
+  catch(e){err=e.name==='AbortError'?'délai dépassé':(e.message||'réseau bloqué');r=null}
+ }
+ if(!r||!r.ok){
+  const off=location.protocol==='file:'||!/^https?:$/.test(location.protocol);
+  $('res').innerHTML='<p class="s">Recherche impossible ('+esc(err)+'). '+(off?'La page est ouverte en aperçu de fichier, qui bloque Internet : ouvre-la depuis un lien https (Netlify). ':'')+'En attendant, cherche sur <a style="color:var(--acc)" href="https://lrclib.net/search/'+encodeURIComponent(q)+'">lrclib.net</a> et colle les paroles dans « Voir / corriger les paroles ».</p>';
+  return}
+ found=(await r.json()).filter(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics))
+  .sort((a,b)=>(!!b.syncedLyrics)-(!!a.syncedLyrics)).slice(0,8);
+ $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?' · '+esc(x.albumName):'')+' · '+fmt(x.duration||0)+'</small></span><span class="tag'+(x.syncedLyrics?' y':'')+'">'+(x.syncedLyrics?'synchro':'texte seul')+'</span></button>').join(''):'<p class="s">Aucun résultat. Essaie « artiste titre ».</p>';
+}
+$('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
+$('res').onclick=e=>{
+ const b=e.target.closest('.it');if(!b)return;const x=found[+b.dataset.i];
+ stopAll();picked=true;song=x.artistName+' - '+x.trackName;target=x.duration||0;
+ $('ly').value=x.syncedLyrics||x.plainLyrics;parse();render(0);
+ $('pick').textContent='♪ '+song+(x.syncedLyrics?' · paroles synchronisées':' · paroles sans minutage : utilise « Synchroniser »');
+ $('res').innerHTML='';
+ if(instru)prepare();else st('Paroles chargées. Importe maintenant l’instru de ce titre.');
+};
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ const nm=f.name.replace(/\.[^.]+$/,'');
+ if(!picked){song=nm;search(nm.replace(/[_-]+/g,' ').replace(/\b(instru(mental)?|karaok[eé]|official|audio|lyrics?)\b/gi,'').replace(/[()\[\]]/g,' '))}
+ st('Lecture du fichier…');
+ try{orig=await AC().decodeAudioData(await f.arrayBuffer());await prepare()}
+ catch(err){st('Impossible de lire ce fichier audio.')}
+};
+$('rm').onchange=()=>{stopAll();prepare()};
+$('dlI').onclick=()=>instru&&download(wav(instru),safe(song)+' - instru.wav');
+
+function parse(){
+ const out=[];
+ for(let l of $('ly').value.split('\n')){
+  l=l.trim();if(!l||/^\[[a-z]+:.*\]$/i.test(l))continue;
+  const m=l.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)\s*(.*)$/);
+  if(m){for(const t of m[1].matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g))out.push({t:+t[1]*60+parseFloat(t[2].replace(':','.')),x:m[2]})}
+  else out.push({t:null,x:l});
+ }
+ if(out.length&&out.every(o=>o.t!=null))out.sort((a,b)=>a.t-b.t);
+ return lines=out;
+}
+const synced=()=>lines.length&&lines.every(l=>l.t!=null);
+function idxAt(p){let i=-1;lines.forEach((l,k)=>{if(l.t!=null&&l.t<=p)i=k});return i}
+const txt=l=>l?(l.x||'♪'):'';
+const pos=()=>mode&&ac?ac.currentTime-t0:0;
+
+function render(p){
+ const i=mode==='sync'?syncIdx-1:idxAt(p),c=lines[i];
+ $('pv').textContent=txt(lines[i-1]);
+ $('cur').textContent=c?txt(c):(mode==='sync'?'Tape quand la 1re ligne commence':'♪');
+ $('nx').textContent=txt(lines[i+1]);$('nx2').textContent=txt(lines[i+2]);
+ let pct=0;
+ if(c&&c.t!=null&&mode!=='sync'){const end=lines[i+1]?.t??instru?.duration??c.t+4;pct=Math.min(1,(p-c.t)/Math.max(.5,(end-c.t)*.9))}
+ $('cur').style.setProperty('--p',(c&&mode==='sync'?100:pct*100)+'%');
+ $('time').textContent=fmt(p)+' / '+fmt(instru?instru.duration:0);
+}
+function loop(){render(pos());raf=requestAnimationFrame(loop)}
+
+function ui(){
+ const busy=!!mode;
+ ['bL','bS','bR','bP','bO','bW','bV'].forEach(id=>$(id).disabled=busy);
+ $('bX').disabled=!busy;$('tap').hidden=mode!=='sync';
+}
+function stopAll(){
+ const n=nodes;nodes=[];n.forEach(s=>{try{s.stop()}catch(e){}});
+ cancelAnimationFrame(raf);
+ if(mode==='rec'&&mr&&mr.state!=='inactive')mr.stop();
+ if(mode==='sync')writeLRC();
+ mode=null;ui();
+}
+function writeLRC(){
+ const f=t=>{const m=Math.floor(t/60),s=(t%60).toFixed(2).padStart(5,'0');return '['+String(m).padStart(2,'0')+':'+s+']'};
+ $('ly').value=lines.map(l=>l.t!=null?f(l.t)+' '+l.x:l.x).join('\n');
+ parse();st(synced()?'Paroles synchronisées ✓':'Synchro incomplète : relance « Synchroniser » pour finir.');
+}
+
+async function go(kind){
+ if(!instru)return st('Charge d’abord une musique.');
+ stopAll();AC().resume();parse();
+ if(kind==='sync'){if(!lines.length)return st('Colle les paroles d’abord.');lines.forEach(l=>l.t=null);syncIdx=0}
+ else if(lines.length&&!synced())st('Paroles pas encore synchronisées : utilise « Synchroniser ».');
+ if(kind==='rec'){
+  const hp=$('hp').checked;
+  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:hp?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){return st('Micro refusé ou indisponible. Ouvre l’app en https (ou en local) et autorise le micro.')}
+  mode='rec';ui();$('stage').scrollIntoView({behavior:'smooth',block:'start'});
+  for(let n=3;n>0;n--){$('cur').textContent=n;$('cur').style.setProperty('--p','100%');await sleep(800);if(mode!=='rec')return stream.getTracks().forEach(t=>t.stop())}
+  chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);mr.onstop=recDone;mr.start();
+ }
+ const s=ac.createBufferSource();s.buffer=instru;s.connect(ac.destination);
+ t0=ac.currentTime+.05;s.start(t0);nodes=[s];s.onended=()=>{if(nodes[0]===s)stopAll()};
+ mode=kind;ui();loop();
+}
+async function recDone(){
+ stream.getTracks().forEach(t=>t.stop());
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
+ try{voice=await AC().decodeAudioData(await blob.arrayBuffer());$('mix').hidden=false;st('Prise enregistrée ('+fmt(voice.duration)+'). Règle le mix puis exporte.');$('mix').scrollIntoView({behavior:'smooth'})}
+ catch(e){st('Impossible de lire l’enregistrement.')}
+}
+function tap(){if(mode!=='sync'||syncIdx>=lines.length)return;lines[syncIdx].t=pos();syncIdx++;if(syncIdx>=lines.length)st('Toutes les lignes sont calées. Stop pour valider.')}
+
+function graph(ctx,dest){
+ const m=ctx.createDynamicsCompressor();m.threshold.value=-3;m.ratio.value=20;m.connect(dest);
+ const gi=ctx.createGain();gi.gain.value=$('vi').value/100;
+ const gv=ctx.createGain();gv.gain.value=$('vv').value/100;
+ const c=ctx.createDynamicsCompressor();c.threshold.value=-24;c.ratio.value=3;
+ const si=ctx.createBufferSource();si.buffer=instru;const sv=ctx.createBufferSource();sv.buffer=voice;
+ si.connect(gi);gi.connect(m);sv.connect(c);c.connect(gv);gv.connect(m);
+ const e=$('ve').value/100;
+ if(e>0){const d=ctx.createDelay(1);d.delayTime.value=.19;const fb=ctx.createGain();fb.gain.value=.3;const w=ctx.createGain();w.gain.value=e*.6;gv.connect(d);d.connect(fb);fb.connect(d);d.connect(w);w.connect(m)}
+ const off=$('vo').value/1000;
+ return when=>{si.start(when);if(off>=0)sv.start(when+off);else sv.start(when,Math.min(-off,voice.duration));return[si,sv]};
+}
+$('bO').onclick=()=>{stopAll();AC().resume();const s=ac.createBufferSource();s.buffer=voice;s.connect(ac.destination);t0=ac.currentTime+.05;s.start(t0);nodes=[s];s.onended=()=>{if(nodes[0]===s)stopAll()};mode='preview';ui();loop()};
+$('bP').onclick=()=>{stopAll();AC().resume();parse();const start=graph(ac,ac.destination);t0=ac.currentTime+.05;nodes=start(t0);nodes[0].onended=()=>{if(mode==='preview')stopAll()};mode='preview';ui();loop()};
+
+function wav(b){
+ const n=b.length,buf=new ArrayBuffer(44+n*4),v=new DataView(buf),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*4,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);
+ v.setUint32(24,b.sampleRate,true);v.setUint32(28,b.sampleRate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*4,true);
+ const L=b.getChannelData(0),R=b.numberOfChannels>1?b.getChannelData(1):L;let p=44;
+ for(let i=0;i<n;i++){for(const c of[L,R]){const s=Math.max(-1,Math.min(1,c[i]));v.setInt16(p,s<0?s*32768:s*32767,true);p+=2}}
+ return new Blob([buf],{type:'audio/wav'});
+}
+function download(blob,name){
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.textContent='⬇ '+name;
+ $('out').prepend(a);a.click();
+}
+$('bW').onclick=async()=>{
+ stopAll();$('vp').textContent='Mixage…';
+ const sr=instru.sampleRate,o=new OfflineAudioContext(2,Math.ceil(instru.duration*sr),sr);
+ graph(o,o.destination)(0);const b=await o.startRendering();
+ download(wav(b),safe(song)+' - ma reprise.wav');$('vp').textContent='Audio prêt.';
+};
+
+function wrap(g,t,w){const out=[];let cur='';for(const word of t.split(' ')){const tr=cur?cur+' '+word:word;if(g.measureText(tr).width>w&&cur){out.push(cur);cur=word}else cur=tr}out.push(cur);return out}
+function frame(g,p){
+ const W=720,H=1280,i=idxAt(p);
+ const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#3a0d1f');bg.addColorStop(1,'#12040a');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ g.textAlign='center';g.fillStyle='#b79aa5';g.font='600 30px system-ui,sans-serif';g.fillText(song.slice(0,40),W/2,110);
+ const draw=(l,y,size,col)=>{if(!l)return y;g.font='800 '+size+'px system-ui,sans-serif';g.fillStyle=col;for(const r of wrap(g,txt(l),640)){g.fillText(r,W/2,y);y+=size*1.2}return y+24};
+ let y=470;y=draw(lines[i-1],y,34,'rgba(247,238,233,.35)');y=draw(lines[i]||{x:'♪'},y+10,58,'#ffd23f');y=draw(lines[i+1],y+10,38,'rgba(247,238,233,.85)');draw(lines[i+2],y,34,'rgba(247,238,233,.4)');
+ g.fillStyle='#47182b';g.fillRect(60,H-120,W-120,8);g.fillStyle='#ffd23f';g.fillRect(60,H-120,(W-120)*Math.min(1,p/instru.duration),8);
+}
+$('bV').onclick=async()=>{
+ stopAll();AC().resume();parse();
+ const cv=$('cv'),g=cv.getContext('2d'),msd=ac.createMediaStreamDestination(),start=graph(ac,msd);
+ const vs=cv.captureStream(30);vs.addTrack(msd.stream.getAudioTracks()[0]);
+ const type=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';
+ let rec;try{rec=new MediaRecorder(vs,type?{mimeType:type,videoBitsPerSecond:4e6}:{})}catch(e){return $('vp').textContent='Export vidéo non pris en charge par ce navigateur.'}
+ const ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ rec.onstop=()=>{const mt=rec.mimeType||type||'video/webm',ext=mt.includes('mp4')?'mp4':'webm';download(new Blob(ch,{type:mt}),safe(song)+' - karaoke.'+ext);$('vp').textContent='Vidéo prête ('+ext.toUpperCase()+').';if(mode==='video')stopAll()};
+ frame(g,0);rec.start(250);const T=ac.currentTime+.1;nodes=start(T);t0=T;mode='video';ui();
+ const D=instru.duration;
+ const tick=()=>{const p=ac.currentTime-T;frame(g,Math.max(0,p));$('vp').textContent='Export vidéo… '+Math.min(100,Math.round(p/D*100))+' % (en temps réel, garde la page ouverte)';
+  if(p<D+.3&&mode==='video')requestAnimationFrame(tick);else if(rec.state!=='inactive')rec.stop()};
+ tick();
+};
+
+['vv','vi','ve','vo'].forEach(id=>{const f=()=>$(id+'L').textContent=$(id).value+(id==='vo'?' ms':' %');$(id).oninput=f;f()});
+$('bL').onclick=()=>go('listen');$('bS').onclick=()=>go('sync');$('bR').onclick=()=>go('rec');$('bX').onclick=stopAll;$('tap').onclick=tap;
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&mode==='sync'){e.preventDefault();tap()}});
+$('ly').oninput=()=>{if(!mode){parse();render(0)}};
+}
+</script>
+</body>
+</html>
