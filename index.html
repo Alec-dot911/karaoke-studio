@@ -45,6 +45,13 @@ summary{cursor:pointer;color:var(--dim);min-height:36px;display:flex;align-items
 #pick{font-weight:700;font-size:18px;margin:4px 0}
 #pick:empty{display:none}
 #st,#vp,#tst,#jst{color:var(--acc);font-size:14px;margin-top:6px;min-height:1.2em}
+.song{display:flex;align-items:center;gap:8px;margin:6px 0}
+.song .it{margin:0;flex:1}
+.song .it.cur{border-color:var(--acc)}
+.song .pl,.song .del{flex:none;width:48px;padding:0}
+.song .del.sure{background:var(--rec);border-color:var(--rec);color:#fff;width:auto;padding:0 12px}
+#lib{max-height:340px;overflow-y:auto}
+select{width:100%;min-height:48px;font:16px system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 10px}
 #out a{display:flex;align-items:center;min-height:44px;color:var(--acc)}
 #cv{width:140px;aspect-ratio:9/16;border-radius:10px;border:1px solid var(--line);display:block;margin:10px 0}
 /* scène plein écran */
@@ -81,6 +88,13 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
 <body>
 <main>
 <h1>Karaoké Studio</h1>
+
+<section class="card">
+ <h2>Mes chansons</h2>
+ <div id="lib"><p class="s">Tes prises apparaîtront ici après ton premier enregistrement.</p></div>
+ <button id="bNew" class="wide">＋ Nouvelle chanson</button>
+ <p class="s">Seules tes prises sont gardées, dans l’app. Rien n’est mis dans ton téléphone tant que tu ne télécharges pas.</p>
+</section>
 
 <section class="card">
  <h2><i>1</i>Choisis ta musique</h2>
@@ -125,6 +139,7 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
 
 <section class="card" id="mix" hidden>
  <h2><i>4</i>Ta prise</h2>
+ <label id="tkw" hidden><div class="row"><span>Prise</span></div><select id="tk"></select></label>
  <div class="two"><button id="bP" class="p">▶ Écouter</button><button id="bO">Ma voix seule</button></div>
  <div class="two" style="margin-top:8px"><button id="bV" class="p">Vidéo</button><button id="bW">Audio WAV</button></div>
  <details><summary>Réglages du mix</summary>
@@ -271,7 +286,7 @@ function keepLines(f,map){
  for(const l of lines){const t=map?map(l.t):(f(l)?l.t:null);if(t!=null)out.push(lrcTag(Math.max(0,t))+' '+l.x)}
  $('ly').value=out.join('\n');parse();render(pos());
 }
-function setShift(v){lyrShift=Math.max(-30,Math.min(30,Math.round(v*10)/10));const t=(lyrShift>0?'+':lyrShift<0?'−':'')+Math.abs(lyrShift).toFixed(1).replace('.',',')+' s';document.querySelectorAll('.shiftL').forEach(e=>e.textContent=t);onIdx=-2;render(pos())}
+function setShift(v){queueSave();lyrShift=Math.max(-30,Math.min(30,Math.round(v*10)/10));const t=(lyrShift>0?'+':lyrShift<0?'−':'')+Math.abs(lyrShift).toFixed(1).replace('.',',')+' s';document.querySelectorAll('.shiftL').forEach(e=>e.textContent=t);onIdx=-2;render(pos())}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sh]');if(b)setShift(lyrShift+ +b.dataset.sh)});
 $('bAr').onclick=()=>{if(lyFull!=null){$('ly').value=lyFull;parse();render(pos());$('tst').textContent='Toutes les paroles remises.'}};
 $('ref').onchange=async e=>{
@@ -331,7 +346,7 @@ async function align(){
 $('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
 $('res').onclick=e=>{
  const b=e.target.closest('.it');if(!b)return;const x=found[+b.dataset.i];
- stopAll();picked=true;song=x.artistName+' - '+x.trackName;target=x.duration||0;
+ stopAll();picked=true;const nt=x.artistName+' - '+x.trackName;if(proj&&proj.title!==nt)detach();song=nt;target=x.duration||0;
  $('ly').value=x.syncedLyrics||x.plainLyrics;parse();render(0);
  $('pick').textContent='♪ '+song+(x.syncedLyrics?' · paroles synchronisées':' · paroles sans minutage : utilise « Synchroniser »');
  $('res').innerHTML='';$('lyd').open=true;lyFull=null;
@@ -345,7 +360,7 @@ $('file').onchange=async e=>{
  cutA=cutB=0;lyBeforeCut=null;if(lyFull!=null){$('ly').value=lyFull;lyFull=null;parse()}
  if(!picked){song=nm;search(nm.replace(/[_-]+/g,' ').replace(/\b(instru(mental)?|karaok[eé]|official|audio|lyrics?)\b/gi,'').replace(/[()\[\]]/g,' '))}
  st('Lecture du fichier…');
- try{orig=await AC().decodeAudioData(await f.arrayBuffer());await prepare()}
+ try{orig=await AC().decodeAudioData(await f.arrayBuffer());instruFile=f;if(proj)detach();await prepare()}
  catch(err){st('Impossible de lire ce fichier audio.')}
 };
 $('rm').onchange=()=>{stopAll();prepare()};
@@ -454,10 +469,73 @@ async function ensureRunning(){
  if(!ok&&mode==='rec'){st('Impossible de lancer le son. Vérifie que le mode silencieux est coupé.');stopAll()}
  return ok;
 }
+// ---------- Mes chansons : seulement les prises, gardées dans l'app (IndexedDB)
+const DB=(()=>{let p;
+ const open=()=>p||(p=new Promise((ok,ko)=>{const r=indexedDB.open('karaoke-studio',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}));
+ const tx=async(m,fn)=>{const db=await open();return new Promise((ok,ko)=>{const t=db.transaction('songs',m),q=fn(t.objectStore('songs'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ko(t.error)})};
+ return{all:()=>tx('readonly',s=>s.getAll()),get:id=>tx('readonly',s=>s.get(id)),put:o=>tx('readwrite',s=>s.put(o)),del:id=>tx('readwrite',s=>s.delete(id))};
+})();
+let proj=null,loading=false,saveT=0,curTake=null,delArm=null,instruFile=null;
+function detach(){proj=null;curTake=null;renderTakes();renderLib()}
+async function saveProj(patch){
+ if(!proj)proj={id:Date.now(),created:Date.now(),takes:[]};
+ Object.assign(proj,patch,{updated:Date.now()});
+ try{await DB.put(proj)}catch(e){st('Impossible de garder la prise dans l’app (stockage plein ?). Télécharge-la pour ne pas la perdre.')}
+ renderLib();
+}
+function queueSave(){
+ if(loading||!proj)return;
+ clearTimeout(saveT);saveT=setTimeout(()=>saveProj({shift:lyrShift,mix:{vv:$('vv').value,vi:$('vi').value,ve:$('ve').value,vo:$('vo').value}}),800);
+}
+const when=t=>{const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+ if(d.toDateString()===n.toDateString())return 'aujourd’hui '+hm;const y=new Date(n);y.setDate(n.getDate()-1);
+ if(d.toDateString()===y.toDateString())return 'hier '+hm;return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' '+hm};
+async function renderLib(){
+ let all=[];try{all=await DB.all()}catch(e){$('lib').innerHTML='<p class="s">Stockage indisponible dans ce navigateur.</p>';return}
+ all=all.filter(o=>o.takes&&o.takes.length).sort((a,b)=>b.updated-a.updated);
+ $('lib').innerHTML=all.length?all.map(o=>'<div class="song"><button class="pl p" data-play="'+o.id+'" aria-label="Écouter">▶</button><button class="it'+(proj&&proj.id===o.id?' cur':'')+'" data-open="'+o.id+'"><span><b>'+esc(o.title||'Sans titre')+'</b><small>'+when(o.updated)+' · '+o.takes.length+' prise'+(o.takes.length>1?'s':'')+'</small></span><span class="tag y">Ouvrir</span></button><button class="del'+(delArm===o.id?' sure':'')+'" data-del="'+o.id+'" aria-label="Supprimer">'+(delArm===o.id?'Supprimer ?':'🗑')+'</button></div>').join(''):'<p class="s">Tes prises apparaîtront ici après ton premier enregistrement.</p>';
+}
+$('lib').onclick=async e=>{
+ const d=e.target.closest('[data-del]'),o=e.target.closest('[data-open]'),pl=e.target.closest('[data-play]');
+ if(d){const id=+d.dataset.del;if(delArm===id){await DB.del(id);if(proj&&proj.id===id){proj=null;$('mix').hidden=true;voice=null}delArm=null}else{delArm=id;setTimeout(()=>{if(delArm===id){delArm=null;renderLib()}},4000)}renderLib();return}
+ if(pl){AC().resume();await openProj(+pl.dataset.play,false);if(voice&&instru)$('bP').click();return}
+ if(o)openProj(+o.dataset.open,true);
+};
+function resetAll(){
+ stopAll();proj=null;curTake=null;picked=false;song='Ma reprise';orig=instru=refBuf=voice=null;instruFile=null;lyFull=null;lastAlign=null;target=0;cutA=cutB=0;jpOrig=null;
+ loading=true;$('ly').value='';parse();setShift(0);loading=false;
+ $('pick').textContent='';$('res').innerHTML='';$('q').value='';$('mix').hidden=true;$('tv').hidden=true;$('jp').hidden=true;
+ st('Aucune instru chargée.');$('tst').textContent='';$('vp').textContent='';$('out').innerHTML='';$('dlI').disabled=true;renderTakes();render(0);renderLib();
+}
+$('bNew').onclick=()=>{resetAll();window.scrollTo({top:0,behavior:'smooth'})};
+async function openProj(id,scroll){
+ const o=await DB.get(id);if(!o)return renderLib();
+ resetAll();loading=true;proj=o;picked=true;song=o.title||'Ma reprise';
+ $('pick').textContent='♪ '+song;$('ly').value=o.lyrics||'';parse();
+ setShift(o.shift||0);
+ if(o.mix)['vv','vi','ve','vo'].forEach(k=>{if(o.mix[k]!=null){$(k).value=o.mix[k];$(k+'L').textContent=o.mix[k]+(k==='vo'?' ms':' %')}});
+ try{
+  if(o.instru){st('Chargement…');instruFile=o.instru.blob;orig=await AC().decodeAudioData(await o.instru.blob.arrayBuffer());await prepare()}
+  await loadTake(o.takes[o.takes.length-1].id);
+  st('Prise rouverte ✓ Écoute-la ou télécharge-la dans « Ta prise ».');
+ }catch(e){st('Cette prise n’a pas pu être relue.')}
+ loading=false;renderTakes();renderLib();render(0);
+ if(scroll)$('mix').scrollIntoView({behavior:'smooth'});
+}
+async function loadTake(id){
+ const t=proj&&proj.takes.find(x=>x.id===id);if(!t)return;
+ voice=await AC().decodeAudioData(await t.blob.arrayBuffer());curTake=id;$('mix').hidden=false;renderTakes();
+}
+function renderTakes(){
+ const ts=proj?proj.takes||[]:[];$('tkw').hidden=ts.length<2;
+ $('tk').innerHTML=ts.map((t,i)=>'<option value="'+t.id+'"'+(t.id===curTake?' selected':'')+'>Prise '+(i+1)+' · '+when(t.date)+'</option>').join('');
+}
+$('tk').onchange=()=>{stopAll();loadTake(+$('tk').value).catch(()=>st('Prise illisible.'))};
+renderLib();
 async function recDone(){
  stream.getTracks().forEach(t=>t.stop());
  const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
- try{voice=await AC().decodeAudioData(await blob.arrayBuffer());$('mix').hidden=false;st('Prise enregistrée ('+fmt(voice.duration)+'). Règle le mix puis exporte.');$('mix').scrollIntoView({behavior:'smooth'})}
+ try{voice=await AC().decodeAudioData(await blob.arrayBuffer());const tk={id:Date.now(),date:Date.now(),blob};await saveProj({title:song,lyrics:lyFull??$('ly').value,instru:proj?.instru||(instruFile&&{blob:instruFile,name:instruFile.name}),takes:[...(proj?.takes||[]),tk].slice(-10)});curTake=tk.id;renderTakes();$('mix').hidden=false;st('Prise enregistrée ('+fmt(voice.duration)+'). Règle le mix puis exporte.');$('mix').scrollIntoView({behavior:'smooth'})}
  catch(e){st('Impossible de lire l’enregistrement ('+(mr.mimeType||'format inconnu')+').')}
 }
 function tap(){if(mode!=='sync'||syncIdx>=lines.length)return;lines[syncIdx].t=pos();syncIdx++;if(syncIdx>=lines.length)st('Toutes les lignes sont calées. Stop pour valider.')}
@@ -520,7 +598,7 @@ $('bV').onclick=async()=>{
  tick();
 };
 
-['vv','vi','ve','vo'].forEach(id=>{const f=()=>$(id+'L').textContent=$(id).value+(id==='vo'?' ms':' %');$(id).oninput=f;f()});
+['vv','vi','ve','vo'].forEach(id=>{const f=()=>{$(id+'L').textContent=$(id).value+(id==='vo'?' ms':' %');queueSave()};$(id).oninput=f;f()});
 $('bL').onclick=()=>go('listen');$('bS').onclick=()=>go('sync');$('bR').onclick=()=>go('rec');$('bX').onclick=stopAll;$('bPa').onclick=pauseToggle;$('tap').onclick=tap;
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&mode==='sync'){e.preventDefault();tap()}});
 $('ly').oninput=()=>{if(!mode){parse();render(0)}};
