@@ -173,7 +173,7 @@ const isJP=t=>/[぀-ヿ一-鿿]/.test(t||'');
 let kuro=null,jpOrig=null;
 const loadJS=src=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>ko(new Error('script'));document.head.appendChild(e)});
 async function toRomaji(){
- const src=$('ly').value;if(!isJP(src))return;
+ const src=lyFull??$('ly').value;if(!isJP(src))return;
  $('bJ').disabled=true;
  try{
   if(!kuro){
@@ -189,13 +189,13 @@ async function toRomaji(){
    const m=l.match(/^((?:\[[^\]]*\]\s*)*)(.*)$/);
    out.push(m[1]+(isJP(m[2])?(await kuro.convert(m[2],{to:'romaji',mode:'spaced',romajiSystem:'hepburn'})).replace(/\s+/g,' ').trim():m[2]));
   }
-  jpOrig=src;$('ly').value=out.join('\n');parse();render(pos());
+  jpOrig=src;$('ly').value=out.join('\n');lyFull=null;parse();if(instru)checkTV();render(pos());
   $('jst').textContent='Paroles en romaji ✓';
  }catch(e){$('jst').textContent='Conversion impossible (dictionnaire non chargé). Vérifie ta connexion et réessaie.'}
  $('bJ').disabled=false;
 }
 $('bJ').onclick=toRomaji;
-$('bJo').onclick=()=>{if(jpOrig){$('ly').value=jpOrig;jpOrig=null;parse();render(pos());$('jst').textContent='Paroles originales.'}};
+$('bJo').onclick=()=>{if(jpOrig){$('ly').value=jpOrig;jpOrig=null;lyFull=null;parse();if(instru)checkTV();render(pos());$('jst').textContent='Paroles originales.'}};
 const lrcTag=t=>{const m=Math.floor(t/60),s=(t%60).toFixed(2).padStart(5,'0');return '['+String(m).padStart(2,'0')+':'+s+']'};
 const parseT=v=>{v=(v||'').trim().replace(',','.');if(!v)return NaN;const p=v.split(':');return p.length>1?(+p[0])*60+parseFloat(p[1]):parseFloat(v)};
 let cutA=0,cutB=0,lyBeforeCut=null;
@@ -310,7 +310,7 @@ $('dlI').onclick=()=>instru&&download(wav(instru),safe(song)+' - instru.wav');
 function parse(){
  const out=[];
  for(let l of $('ly').value.split('\n')){
-  l=l.trim();if(!l||/^\[[a-z]+:.*\]$/i.test(l))continue;
+  l=l.replace(/<\d+:\d+(?:[.:]\d+)?>/g,'').replace(/\s+/g,' ').trim();if(!l||/^\[[a-z]+:.*\]$/i.test(l))continue;
   const m=l.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)\s*(.*)$/);
   if(m){for(const t of m[1].matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g))out.push({t:+t[1]*60+parseFloat(t[2].replace(':','.')),x:m[2]})}
   else out.push({t:null,x:l});
