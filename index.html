@@ -69,6 +69,7 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
 #sctl button{min-height:60px;font-size:18px}
 #cd{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;font-weight:900;color:var(--acc);background:rgba(18,4,10,.75);pointer-events:none}
 #cd[hidden]{display:none}
+#go{position:absolute;left:16px;right:16px;top:45%;min-height:72px;font-size:20px}#go[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -146,6 +147,7 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
   <button id="bX" class="r">■ Stop</button>
  </div>
  <div id="cd" hidden></div>
+ <button id="go" class="p" hidden>▶ Touche pour lancer l’instru</button>
 </div>
 
 <script>
@@ -401,10 +403,12 @@ async function go(kind){
  else if(lines.length&&!synced())st('Paroles pas encore synchronisées : utilise « Synchroniser ».');
  if(kind==='rec'){
   const hp=$('hp').checked;
-  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
   try{stream=await navigator.mediaDevices.getUserMedia({audio:hp?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
   catch(e){return st('Micro refusé ou indisponible. Ouvre l’app en https (ou en local) et autorise le micro.')}
-  mode='rec';ui();$('stage').scrollIntoView({behavior:'smooth',block:'start'});
+  mode='rec';ui();
+  // iPhone : un contexte audio créé avant l'accès au micro devient muet → on en recrée un
+  try{ac.close()}catch(e){}ac=new(window.AudioContext||window.webkitAudioContext)();
+  if(!await ensureRunning()){stream.getTracks().forEach(t=>t.stop());return}
   for(let n=3;n>0;n--){$('cd').hidden=false;$('cd').textContent=n;await sleep(800);if(mode!=='rec'){$('cd').hidden=true;return stream.getTracks().forEach(t=>t.stop())}}
   $('cd').hidden=true;
   chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);mr.onstop=recDone;mr.start();
@@ -413,12 +417,23 @@ async function go(kind){
  t0=ac.currentTime+.05;s.start(t0);nodes=[s];s.onended=()=>{if(nodes[0]===s)stopAll()};
  mode=kind;ui();loop();
 }
+async function ensureRunning(){
+ try{await ac.resume()}catch(e){}
+ if(ac.state==='running')return true;
+ $('go').hidden=false;
+ const ok=await new Promise(res=>{
+  $('go').onclick=async()=>{try{await ac.resume()}catch(e){}if(ac.state!=='running'){try{ac.close()}catch(e){}ac=new(window.AudioContext||window.webkitAudioContext)();try{await ac.resume()}catch(e){}}res(ac.state==='running')};
+  const w=setInterval(()=>{if(mode!=='rec'){clearInterval(w);res(false)}},300);
+ });
+ $('go').hidden=true;
+ if(!ok&&mode==='rec'){st('Impossible de lancer le son. Vérifie que le mode silencieux est coupé.');stopAll()}
+ return ok;
+}
 async function recDone(){
  stream.getTracks().forEach(t=>t.stop());
- try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
  const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
  try{voice=await AC().decodeAudioData(await blob.arrayBuffer());$('mix').hidden=false;st('Prise enregistrée ('+fmt(voice.duration)+'). Règle le mix puis exporte.');$('mix').scrollIntoView({behavior:'smooth'})}
- catch(e){st('Impossible de lire l’enregistrement.')}
+ catch(e){st('Impossible de lire l’enregistrement ('+(mr.mimeType||'format inconnu')+').')}
 }
 function tap(){if(mode!=='sync'||syncIdx>=lines.length)return;lines[syncIdx].t=pos();syncIdx++;if(syncIdx>=lines.length)st('Toutes les lignes sont calées. Stop pour valider.')}
 
