@@ -159,7 +159,7 @@ $('res').onclick=e=>{
  stopAll();picked=true;song=x.artistName+' - '+x.trackName;target=x.duration||0;
  $('ly').value=x.syncedLyrics||x.plainLyrics;parse();render(0);
  $('pick').textContent='♪ '+song+(x.syncedLyrics?' · paroles synchronisées':' · paroles sans minutage : utilise « Synchroniser »');
- $('res').innerHTML='';
+ $('res').innerHTML='';$('lyd').open=true;
  if(instru)prepare();else st('Paroles chargées. Importe maintenant l’instru de ce titre.');
 };
 $('file').onchange=async e=>{
