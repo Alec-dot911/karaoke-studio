@@ -100,14 +100,11 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
  <label for="file" class="btn p wide" role="button">Importer l’instru</label>
  <input type="file" id="file" accept="audio/*">
  <div id="st">Aucune instru chargée.</div>
- <div id="tv" hidden style="border:1px solid var(--acc);border-radius:12px;padding:12px;margin:10px 0">
-  <b>Version courte détectée</b>
-  <p class="s" style="margin:4px 0 8px">Toutes les paroles restent affichées. Pour que la ligne en cours s’allume au bon moment, importe aussi le son complet.</p>
-  <label for="ref" class="btn wide" role="button">Importer le son complet</label>
-  <input type="file" id="ref" accept="audio/*">
-  <button id="bAr" class="wide">Remettre les paroles longues</button>
-  <div id="tst"></div>
- </div>
+ <label for="ref" class="btn wide" role="button">＋ Ajouter la vraie chanson (calage auto)</label>
+ <input type="file" id="ref" accept="audio/*">
+ <p class="s">Avec la vraie chanson (version avec la voix), l’app compare les deux sons et cale toute seule les paroles sur ton instru, même pour une version courte. Plus besoin de « Caler ».</p>
+ <div id="tst"></div>
+ <div id="tv" hidden><button id="bAr" class="wide">Remettre toutes les paroles</button></div>
  <details><summary>Options de l’instru</summary>
   <label><input type="checkbox" id="rm"> Retirer la voix (si tu n’as que la version originale)</label>
   <label><input type="checkbox" id="hp"> J’ai un casque ou des écouteurs</label>
@@ -122,7 +119,8 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
 <section class="card">
  <h2><i>3</i>Chante</h2>
  <button id="bR" class="r wide" style="min-height:60px;font-size:18px">● Enregistrer</button>
- <div class="two"><button id="bL">▶ Écouter</button><button id="bS">⏱ Caler les paroles</button></div>
+ <button id="bL" class="wide">▶ Écouter avec les paroles</button>
+ <details><summary>Caler les paroles à la main</summary><button id="bS" class="wide">⏱ Caler en tapant chaque ligne</button></details>
 </section>
 
 <section class="card" id="mix" hidden>
@@ -256,12 +254,17 @@ $('bC').onclick=()=>{
 $('bCr').onclick=()=>{stopAll();cutA=cutB=0;if(lyBeforeCut!=null){$('ly').value=lyBeforeCut;lyBeforeCut=null;parse()}prepare()};
 $('skip').onclick=()=>{if(mode!=='sync'||syncIdx>=lines.length)return;lines[syncIdx].t=null;syncIdx++;if(syncIdx>=lines.length)st('Toutes les lignes sont traitées. Stop pour valider.')};
 let lyrShift=0,lyFull=null,refBuf=null;
+let lastAlign=null;
 function checkTV(){
- parse();
- const last=synced()?lines[lines.length-1].t:0,show=!!instru&&(lyFull!=null||last>instru.duration+10);
- $('tv').hidden=!show;if(!show||lyFull!=null)return;
- lyFull=$('ly').value;
- if(refBuf)align();else{$('ly').value=lyFull;lyFull=null;parse();$('tst').textContent='Toutes les paroles sont affichées. Importe le son complet si tu veux que la ligne en cours s’allume au bon moment.'}
+ const full=lyFull??$('ly').value;
+ if(!instru)return;
+ if(refBuf&&/\[\d+:\d+/.test(full)){
+  const key=[instru,refBuf,full];
+  if(lastAlign&&lastAlign.every((v,i)=>v===key[i]))return;
+  lastAlign=key;lyFull=full;$('tv').hidden=false;align();return;
+ }
+ parse();const last=synced()?lines[lines.length-1].t:0;
+ if(last>instru.duration+10)$('tst').textContent='Ton instru est plus courte que la chanson : ajoute la vraie chanson pour que les paroles se calent toutes seules.';
 }
 function keepLines(f,map){
  parse();const out=[];
@@ -270,11 +273,12 @@ function keepLines(f,map){
 }
 function setShift(v){lyrShift=Math.max(-30,Math.min(30,Math.round(v*10)/10));const t=(lyrShift>0?'+':lyrShift<0?'−':'')+Math.abs(lyrShift).toFixed(1).replace('.',',')+' s';document.querySelectorAll('.shiftL').forEach(e=>e.textContent=t);onIdx=-2;render(pos())}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sh]');if(b)setShift(lyrShift+ +b.dataset.sh)});
-$('bAr').onclick=()=>{if(lyFull!=null){$('ly').value=lyFull;parse();render(pos());$('tst').textContent='Paroles longues remises.'}};
+$('bAr').onclick=()=>{if(lyFull!=null){$('ly').value=lyFull;parse();render(pos());$('tst').textContent='Toutes les paroles remises.'}};
 $('ref').onchange=async e=>{
- const f=e.target.files[0];if(!f)return;$('tst').textContent='Lecture du son complet…';
+ const f=e.target.files[0];if(!f)return;$('tst').textContent='Lecture de la vraie chanson…';
  try{refBuf=await AC().decodeAudioData(await f.arrayBuffer())}catch(err){return $('tst').textContent='Impossible de lire ce fichier.'}
- if(lyFull==null)lyFull=$('ly').value;align();
+ if(!$('ly').value.trim()){const nm=f.name.replace(/\.[^.]+$/,'');search(nm.replace(/[_-]+/g,' ').replace(/[()\[\]]/g,' '))}
+ if(instru)checkTV();else $('tst').textContent='Vraie chanson prête ✓ Ajoute maintenant l’instru.';
 };
 function fft(re,im){
  const n=re.length;
@@ -319,8 +323,9 @@ async function align(){
   const offs=new Int32Array(nw);for(let w=nw-1;w>=0;w--){offs[w]=d-nA;d=bt[w][d]}
   const offAt=t=>offs[Math.min(nw-1,Math.max(0,Math.floor(t/S)))];
   keepLines(null,tf=>{const f=Math.round(tf*10);for(let t=0;t<nA;t++)if(Math.abs(t+offAt(t)-f)<=1)return t/10;return null});
+  if(lines.length<3){$('ly').value=lyFull;parse();render(pos());$('tst').textContent='Les deux sons ne semblent pas correspondre : toutes les paroles sont affichées. Vérifie que c’est bien la même chanson.';return}
   const jumps=[...offs].filter((v,i)=>i&&v!==offs[i-1]).length;
-  $('tst').textContent='Paroles calées sur ton instru ✓ ('+lines.length+' lignes gardées'+(jumps?', '+jumps+' coupe'+(jumps>1?'s':'')+' détectée'+(jumps>1?'s':''):'')+'). Ajuste avec « Décaler » si besoin.';
+  $('tst').textContent='Paroles calées automatiquement ✓ ('+lines.length+' lignes gardées'+(jumps?', '+jumps+' coupe'+(jumps>1?'s':'')+' détectée'+(jumps>1?'s':''):'')+'). Ajuste avec « Décaler » si besoin.';
  }catch(err){$('tst').textContent='Analyse impossible sur cet appareil.'}
 }
 $('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
