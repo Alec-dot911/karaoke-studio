@@ -69,6 +69,14 @@ summary{cursor:pointer;color:var(--dim);margin:8px 0;min-height:32px}
  <input type="file" id="file" accept="audio/*">
  <label><input type="checkbox" id="rm"> Retirer la voix de ce son (approximatif)</label>
  <button id="dlI" disabled>Télécharger l’instru (WAV)</button>
+ <div id="tv" hidden style="border:1px solid var(--acc);border-radius:12px;padding:12px;margin:8px 0">
+  <b>Version courte détectée</b>
+  <p class="s" style="margin:4px 0 8px;font-size:14px">Les paroles viennent de la version longue. J’ai gardé le début. Pour un calage exact, importe aussi le son complet (la version normale) : l’app retrouve toute seule les passages présents dans ton instru.</p>
+  <input type="file" id="ref" accept="audio/*">
+  <button id="bAr">Remettre les paroles longues</button>
+  <label><div class="row"><span>Décaler les paroles</span><span id="lsL">0 s</span></div><input type="range" id="ls" min="-10" max="10" step="0.1" value="0"></label>
+  <div id="tst" style="color:var(--acc);font-size:14px"></div>
+ </div>
  <details id="cut"><summary>Couper une partie (ex. version opening de 1:30)</summary>
  <div class="srch"><input id="ca" placeholder="Début 0:00" inputmode="decimal"><input id="cb" placeholder="Fin 1:30" inputmode="decimal"></div>
  <button id="bC" class="p">Couper</button><button id="bCr">Annuler la coupe</button>
@@ -140,7 +148,7 @@ async function prepare(){
  if(cutB>cutA)instru=slice(instru,cutA,cutB);
  let m='Prêt : '+fmt(instru.duration)+($('rm').checked?' · voix atténuée':'');
  if(target&&Math.abs(target-instru.duration)>3)m+=' · ⚠ durée différente des paroles ('+fmt(target)+') : ce n’est peut-être pas la même version, ajuste via « Synchroniser » si ça décale.';
- st(m);$('dlI').disabled=false;render(0);
+ st(m);$('dlI').disabled=false;checkTV();render(0);
 }
 let target=0,picked=false,found=[];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -209,13 +217,80 @@ $('bC').onclick=()=>{
 };
 $('bCr').onclick=()=>{stopAll();cutA=cutB=0;if(lyBeforeCut!=null){$('ly').value=lyBeforeCut;lyBeforeCut=null;parse()}prepare()};
 $('skip').onclick=()=>{if(mode!=='sync'||syncIdx>=lines.length)return;lines[syncIdx].t=null;syncIdx++;if(syncIdx>=lines.length)st('Toutes les lignes sont traitées. Stop pour valider.')};
+let lyrShift=0,lyFull=null,refBuf=null;
+function checkTV(){
+ parse();
+ const last=synced()?lines[lines.length-1].t:0,show=!!instru&&(lyFull!=null||last>instru.duration+10);
+ $('tv').hidden=!show;if(!show||lyFull!=null)return;
+ lyFull=$('ly').value;
+ if(refBuf)align();else{keepLines(l=>l.t<instru.duration-1,0);$('tst').textContent='Début des paroles gardé. Importe le son complet pour un calage exact.'}
+}
+function keepLines(f,map){
+ parse();const out=[];
+ for(const l of lines){const t=map?map(l.t):(f(l)?l.t:null);if(t!=null)out.push(lrcTag(Math.max(0,t))+' '+l.x)}
+ $('ly').value=out.join('\n');parse();render(pos());
+}
+$('bAr').onclick=()=>{if(lyFull!=null){$('ly').value=lyFull;parse();render(pos());$('tst').textContent='Paroles longues remises.'}};
+$('ls').oninput=()=>{lyrShift=+$('ls').value;$('lsL').textContent=(lyrShift>0?'+':'')+lyrShift+' s';render(pos())};
+$('ref').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;$('tst').textContent='Lecture du son complet…';
+ try{refBuf=await AC().decodeAudioData(await f.arrayBuffer())}catch(err){return $('tst').textContent='Impossible de lire ce fichier.'}
+ if(lyFull==null)lyFull=$('ly').value;align();
+};
+function fft(re,im){
+ const n=re.length;
+ for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+ for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a),h=len>>1;
+  for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const p=i+k,q=p+h,vr=re[q]*cr-im[q]*ci,vi=re[q]*ci+im[q]*cr;re[q]=re[p]-vr;im[q]=im[p]-vi;re[p]+=vr;im[p]+=vi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
+}
+async function feats(b){
+ const sr=22050,o=new OfflineAudioContext(1,Math.ceil(b.duration*sr),sr),s=o.createBufferSource();s.buffer=b;s.connect(o.destination);s.start();
+ const x=(await o.startRendering()).getChannelData(0),N=4096,H=Math.round(sr*.1),F=Math.max(0,Math.floor((x.length-N)/H)+1);
+ const win=new Float32Array(N),bin=new Int8Array(N/2).fill(-1),re=new Float64Array(N),im=new Float64Array(N),out=[];
+ for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+ for(let k=1;k<N/2;k++){const f=k*sr/N;if(f>55&&f<4000)bin[k]=((Math.round(12*Math.log2(f/440))%12)+12)%12}
+ for(let fr=0;fr<F;fr++){
+  for(let i=0;i<N;i++){re[i]=x[fr*H+i]*win[i];im[i]=0}fft(re,im);
+  const c=new Float32Array(12);for(let k=1;k<N/2;k++)if(bin[k]>=0)c[bin[k]]+=Math.hypot(re[k],im[k]);
+  let m=0;for(const v of c)m+=v;m/=12;let n=0;for(let i=0;i<12;i++){c[i]-=m;n+=c[i]*c[i]}n=Math.sqrt(n)||1;for(let i=0;i<12;i++)c[i]/=n;
+  out.push(c);if(fr%200===0)await sleep(0);
+ }
+ return out;
+}
+async function align(){
+ if(!instru||!refBuf)return;
+ $('ly').value=lyFull;parse();
+ $('tst').textContent='Analyse des deux sons… (quelques secondes)';await sleep(30);
+ try{
+  const A=await feats(instru),B=await feats(refBuf),W=30,S=10,nA=A.length,nB=B.length;
+  const nw=Math.max(1,Math.floor((nA-W)/S)+1),D=nA+nB,dot=(u,v)=>{let s=0;for(let i=0;i<12;i++)s+=u[i]*v[i];return s};
+  let prev=new Float32Array(D),bt=[];
+  for(let w=0;w<nw;w++){
+   const s0=w*S,cur=new Float32Array(D),arg=new Int32Array(D);let bi=0;
+   for(let d=1;d<D;d++)if(prev[d]>prev[bi])bi=d;
+   for(let d=0;d<D;d++){
+    const off=d-nA;let sm=0,c=0;
+    for(let j=0;j<W&&s0+j<nA;j+=2){const k=s0+j+off;if(k>=0&&k<nB){sm+=dot(A[s0+j],B[k]);c++}}
+    const sim=c>=W/4?sm/c:-1;
+    if(w===0){cur[d]=sim;arg[d]=d}else if(prev[d]>=prev[bi]-.6){cur[d]=prev[d]+sim;arg[d]=d}else{cur[d]=prev[bi]-.6+sim;arg[d]=bi}
+   }
+   bt.push(arg);prev=cur;if(w%5===0)await sleep(0);
+  }
+  let d=0;for(let k=1;k<D;k++)if(prev[k]>prev[d])d=k;
+  const offs=new Int32Array(nw);for(let w=nw-1;w>=0;w--){offs[w]=d-nA;d=bt[w][d]}
+  const offAt=t=>offs[Math.min(nw-1,Math.max(0,Math.floor(t/S)))];
+  keepLines(null,tf=>{const f=Math.round(tf*10);for(let t=0;t<nA;t++)if(Math.abs(t+offAt(t)-f)<=1)return t/10;return null});
+  const jumps=[...offs].filter((v,i)=>i&&v!==offs[i-1]).length;
+  $('tst').textContent='Paroles calées sur ton instru ✓ ('+lines.length+' lignes gardées'+(jumps?', '+jumps+' coupe'+(jumps>1?'s':'')+' détectée'+(jumps>1?'s':''):'')+'). Ajuste avec « Décaler » si besoin.';
+ }catch(err){$('tst').textContent='Analyse impossible sur cet appareil.'}
+}
 $('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
 $('res').onclick=e=>{
  const b=e.target.closest('.it');if(!b)return;const x=found[+b.dataset.i];
  stopAll();picked=true;song=x.artistName+' - '+x.trackName;target=x.duration||0;
  $('ly').value=x.syncedLyrics||x.plainLyrics;parse();render(0);
  $('pick').textContent='♪ '+song+(x.syncedLyrics?' · paroles synchronisées':' · paroles sans minutage : utilise « Synchroniser »');
- $('res').innerHTML='';$('lyd').open=true;
+ $('res').innerHTML='';$('lyd').open=true;lyFull=null;
  jpOrig=null;$('jp').hidden=!isJP($('ly').value);$('jst').textContent='';
  if(!$('jp').hidden)toRomaji();
  if(instru)prepare();else st('Paroles chargées. Importe maintenant l’instru de ce titre.');
@@ -223,7 +298,7 @@ $('res').onclick=e=>{
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
  const nm=f.name.replace(/\.[^.]+$/,'');
- cutA=cutB=0;lyBeforeCut=null;
+ cutA=cutB=0;lyBeforeCut=null;if(lyFull!=null){$('ly').value=lyFull;lyFull=null;parse()}
  if(!picked){song=nm;search(nm.replace(/[_-]+/g,' ').replace(/\b(instru(mental)?|karaok[eé]|official|audio|lyrics?)\b/gi,'').replace(/[()\[\]]/g,' '))}
  st('Lecture du fichier…');
  try{orig=await AC().decodeAudioData(await f.arrayBuffer());await prepare()}
@@ -244,7 +319,7 @@ function parse(){
  return lines=out;
 }
 const synced=()=>lines.length&&lines.every(l=>l.t!=null);
-function idxAt(p){let i=-1;lines.forEach((l,k)=>{if(l.t!=null&&l.t<=p)i=k});return i}
+function idxAt(p){p-=lyrShift;let i=-1;lines.forEach((l,k)=>{if(l.t!=null&&l.t<=p)i=k});return i}
 const txt=l=>l?(l.x||'♪'):'';
 const pos=()=>mode&&ac?ac.currentTime-t0:0;
 
@@ -254,7 +329,7 @@ function render(p){
  $('cur').textContent=c?txt(c):(mode==='sync'?'Tape quand la 1re ligne commence':'♪');
  $('nx').textContent=txt(lines[i+1]);$('nx2').textContent=txt(lines[i+2]);
  let pct=0;
- if(c&&c.t!=null&&mode!=='sync'){const end=lines[i+1]?.t??instru?.duration??c.t+4;pct=Math.min(1,(p-c.t)/Math.max(.5,(end-c.t)*.9))}
+ if(c&&c.t!=null&&mode!=='sync'){const end=lines[i+1]?.t??instru?.duration??c.t+4;pct=Math.min(1,(p-lyrShift-c.t)/Math.max(.5,(end-c.t)*.9))}
  $('cur').style.setProperty('--p',(c&&mode==='sync'?100:pct*100)+'%');
  $('time').textContent=fmt(p)+' / '+fmt(instru?instru.duration:0);
 }
