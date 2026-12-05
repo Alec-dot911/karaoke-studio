@@ -57,6 +57,7 @@ summary{cursor:pointer;color:var(--dim);margin:8px 0;min-height:32px}
  <form id="sf" class="srch"><input id="q" type="search" placeholder="Titre ou artiste, ex. Alors on danse" autocomplete="off"><button class="p">Chercher</button></form>
  <div id="res"></div>
  <div id="pick"></div>
+ <div id="jp" hidden><button id="bJ" class="p">Afficher en romaji</button><button id="bJo">Revenir au japonais</button><div id="jst" class="s" style="color:var(--dim);font-size:14px"></div></div>
  <details id="lyd"><summary>Voir / corriger les paroles</summary>
  <textarea id="ly" placeholder="Les paroles de la musique choisie s’affichent ici. Tu peux aussi coller les tiennes (format LRC ou texte simple, puis « Synchroniser »)."></textarea>
  </details>
@@ -151,8 +152,35 @@ async function search(q){
   return}
  found=(await r.json()).filter(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics))
   .sort((a,b)=>(!!b.syncedLyrics)-(!!a.syncedLyrics)).slice(0,8);
- $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?' · '+esc(x.albumName):'')+' · '+fmt(x.duration||0)+'</small></span><span class="tag'+(x.syncedLyrics?' y':'')+'">'+(x.syncedLyrics?'synchro':'texte seul')+'</span></button>').join(''):'<p class="s">Aucun résultat. Essaie « artiste titre ».</p>';
+ $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?' · '+esc(x.albumName):'')+' · '+fmt(x.duration||0)+'</small></span><span class="tag'+(x.syncedLyrics?' y':'')+'">'+(x.syncedLyrics?'synchro':'texte seul')+'</span>'+(isJP(x.syncedLyrics||x.plainLyrics)?'<span class="tag">japonais</span>':(isJP(x.trackName+x.artistName)?'<span class="tag y">romaji</span>':''))+'</button>').join(''):'<p class="s">Aucun résultat. Essaie « artiste titre ».</p>';
 }
+const isJP=t=>/[぀-ヿ一-鿿]/.test(t||'');
+let kuro=null,jpOrig=null;
+const loadJS=src=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>ko(new Error('script'));document.head.appendChild(e)});
+async function toRomaji(){
+ const src=$('ly').value;if(!isJP(src))return;
+ $('bJ').disabled=true;
+ try{
+  if(!kuro){
+   $('jst').textContent='Chargement du dictionnaire japonais (~12 Mo, une seule fois)…';
+   await loadJS('https://cdn.jsdelivr.net/npm/kuroshiro@1.2.0/dist/kuroshiro.min.js');
+   await loadJS('https://cdn.jsdelivr.net/npm/kuroshiro-analyzer-kuromoji@1.1.0/dist/kuroshiro-analyzer-kuromoji.min.js');
+   const K=window.Kuroshiro.default||window.Kuroshiro,A=window.KuromojiAnalyzer.default||window.KuromojiAnalyzer;
+   const k=new K();await k.init(new A({dictPath:'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/'}));kuro=k;
+  }
+  $('jst').textContent='Conversion…';
+  const out=[];
+  for(const l of src.split('\n')){
+   const m=l.match(/^((?:\[[^\]]*\]\s*)*)(.*)$/);
+   out.push(m[1]+(isJP(m[2])?(await kuro.convert(m[2],{to:'romaji',mode:'spaced',romajiSystem:'hepburn'})).replace(/\s+/g,' ').trim():m[2]));
+  }
+  jpOrig=src;$('ly').value=out.join('\n');parse();render(pos());
+  $('jst').textContent='Paroles en romaji ✓';
+ }catch(e){$('jst').textContent='Conversion impossible (dictionnaire non chargé). Vérifie ta connexion et réessaie.'}
+ $('bJ').disabled=false;
+}
+$('bJ').onclick=toRomaji;
+$('bJo').onclick=()=>{if(jpOrig){$('ly').value=jpOrig;jpOrig=null;parse();render(pos());$('jst').textContent='Paroles originales.'}};
 $('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
 $('res').onclick=e=>{
  const b=e.target.closest('.it');if(!b)return;const x=found[+b.dataset.i];
@@ -160,6 +188,8 @@ $('res').onclick=e=>{
  $('ly').value=x.syncedLyrics||x.plainLyrics;parse();render(0);
  $('pick').textContent='♪ '+song+(x.syncedLyrics?' · paroles synchronisées':' · paroles sans minutage : utilise « Synchroniser »');
  $('res').innerHTML='';$('lyd').open=true;
+ jpOrig=null;$('jp').hidden=!isJP($('ly').value);$('jst').textContent='';
+ if(!$('jp').hidden)toRomaji();
  if(instru)prepare();else st('Paroles chargées. Importe maintenant l’instru de ce titre.');
 };
 $('file').onchange=async e=>{
