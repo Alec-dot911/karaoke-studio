@@ -221,28 +221,54 @@ async function search(q){
  $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?' · '+esc(x.albumName):'')+' · '+fmt(x.duration||0)+'</small></span><span class="tag'+(x.syncedLyrics?' y':'')+'">'+(x.syncedLyrics?'synchro':'texte seul')+'</span>'+((x.duration&&x.duration<150)?'<span class="tag y">version courte</span>':'')+(isJP(x.syncedLyrics||x.plainLyrics)?'<span class="tag">japonais</span>':(isJP(x.trackName+x.artistName)?'<span class="tag y">romaji</span>':''))+'</button>').join(''):'<p class="s">Aucun résultat. Essaie « artiste titre ».</p>';
 }
 const isJP=t=>/[぀-ヿ一-鿿]/.test(t||'');
-let kuro=null,jpOrig=null;
+let jpOrig=null;
 const loadJS=src=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>ko(new Error('script'));document.head.appendChild(e)});
+const KT={ア:'a',イ:'i',ウ:'u',エ:'e',オ:'o',カ:'ka',キ:'ki',ク:'ku',ケ:'ke',コ:'ko',サ:'sa',シ:'shi',ス:'su',セ:'se',ソ:'so',タ:'ta',チ:'chi',ツ:'tsu',テ:'te',ト:'to',ナ:'na',ニ:'ni',ヌ:'nu',ネ:'ne',ノ:'no',ハ:'ha',ヒ:'hi',フ:'fu',ヘ:'he',ホ:'ho',マ:'ma',ミ:'mi',ム:'mu',メ:'me',モ:'mo',ヤ:'ya',ユ:'yu',ヨ:'yo',ラ:'ra',リ:'ri',ル:'ru',レ:'re',ロ:'ro',ワ:'wa',ヰ:'i',ヱ:'e',ヲ:'o',ン:'n',ガ:'ga',ギ:'gi',グ:'gu',ゲ:'ge',ゴ:'go',ザ:'za',ジ:'ji',ズ:'zu',ゼ:'ze',ゾ:'zo',ダ:'da',ヂ:'ji',ヅ:'zu',デ:'de',ド:'do',バ:'ba',ビ:'bi',ブ:'bu',ベ:'be',ボ:'bo',パ:'pa',ピ:'pi',プ:'pu',ペ:'pe',ポ:'po',ヴ:'vu',ァ:'a',ィ:'i',ゥ:'u',ェ:'e',ォ:'o',ャ:'ya',ュ:'yu',ョ:'yo',ヮ:'wa',ヵ:'ka',ヶ:'ke'};
+const toKata=t=>t.replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
+function kanaRomaji(k){
+ k=toKata(k);let out='',dbl=false;
+ for(let i=0;i<k.length;i++){
+  const c=k[i],n=k[i+1];
+  if(c==='ッ'){dbl=true;continue}
+  if(c==='ー'){const v=out.match(/[aeiou](?=[^aeiou]*$)/);if(v)out+=v[0];continue}
+  let r=KT[c];if(r==null){out+=c;dbl=false;continue}
+  if(n&&'ャュョ'.includes(n)&&r.endsWith('i')&&r.length>1){const st=r.slice(0,-1);r=(/(sh|ch|j)$/.test(st)?st:st+'y')+KT[n][1];i++}
+  else if(n&&'ァィゥェォ'.includes(n)&&c!=='ン'){const st=r==='u'?'w':r==='fu'?'f':r==='vu'?'v':r.replace(/[aeiou]$/,'').replace(/^(sh|ch|j)i$/,'$1');r=st+KT[n];i++}
+  if(dbl){r=(r.startsWith('ch')?'t':r[0])+r;dbl=false}
+  out+=r;
+ }
+ return out;
+}
+let tokP=null;
+const getTok=()=>tokP||(tokP=(async()=>{
+ if(!window.kuromoji)await loadJS('lib/kuromoji.js');
+ return new Promise((ok,ko)=>window.kuromoji.builder({dicPath:'dict/'}).build((e,t)=>e?ko(e):ok(t)));
+})().catch(e=>{tokP=null;throw e}));
+function lineRomaji(tok,txt){
+ const parts=[];
+ for(const t of tok.tokenize(txt)){
+  const sf=t.surface_form;let k=null,lit=null;
+  if(t.pos==='助詞'&&sf==='は')lit='wa';else if(t.pos==='助詞'&&sf==='へ')lit='e';else if(sf==='を')lit='o';
+  else if(t.reading&&t.reading!=='*')k=t.reading;
+  else if(/[぀-ヿ]/.test(sf))k=toKata(sf);else lit=sf;
+  if(lit!=null&&!lit.trim())continue;
+  const prev=parts[parts.length-1];
+  const glue=prev&&prev.k!=null&&k!=null&&(/ッ$/.test(prev.k)||t.pos==='助動詞'||t.pos_detail_1==='接尾'||t.pos_detail_1==='非自立'||(t.pos==='助詞'&&t.pos_detail_1==='接続助詞'));
+  if(glue)prev.k+=k;else parts.push({k,lit});
+ }
+ return parts.map(p=>p.k!=null?kanaRomaji(p.k):p.lit).join(' ').replace(/\s+([,.!?、。！？」』）)])/g,'$1').replace(/[、。]/g,m=>m==='、'?',':'.').replace(/\s+/g,' ').trim();
+}
 async function toRomaji(){
  const src=lyFull??$('ly').value;if(!isJP(src))return;
  $('bJ').disabled=true;
  try{
-  if(!kuro){
-   $('jst').textContent='Chargement du dictionnaire japonais (~12 Mo, une seule fois)…';
-   await loadJS('https://cdn.jsdelivr.net/npm/kuroshiro@1.2.0/dist/kuroshiro.min.js');
-   await loadJS('https://cdn.jsdelivr.net/npm/kuroshiro-analyzer-kuromoji@1.1.0/dist/kuroshiro-analyzer-kuromoji.min.js');
-   const K=window.Kuroshiro.default||window.Kuroshiro,A=window.KuromojiAnalyzer.default||window.KuromojiAnalyzer;
-   const k=new K();await k.init(new A({dictPath:'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/'}));kuro=k;
-  }
+  if(!tokP)$('jst').textContent='Chargement du dictionnaire japonais (~18 Mo, une seule fois)…';
+  const tok=await getTok();
   $('jst').textContent='Conversion…';
-  const out=[];
-  for(const l of src.split('\n')){
-   const m=l.match(/^((?:\[[^\]]*\]\s*)*)(.*)$/);
-   out.push(m[1]+(isJP(m[2])?(await kuro.convert(m[2],{to:'romaji',mode:'spaced',romajiSystem:'hepburn'})).replace(/\s+/g,' ').trim():m[2]));
-  }
+  const out=src.split('\n').map(l=>{const m=l.match(/^((?:\[[^\]]*\]\s*)*)(.*)$/);return m[1]+(isJP(m[2])?lineRomaji(tok,m[2]):m[2])});
   jpOrig=src;$('ly').value=out.join('\n');lyFull=null;parse();if(instru)checkTV();render(pos());
   $('jst').textContent='Paroles en romaji ✓';
- }catch(e){$('jst').textContent='Conversion impossible (dictionnaire non chargé). Vérifie ta connexion et réessaie.'}
+ }catch(e){$('jst').textContent='Conversion impossible : le dictionnaire n’a pas pu être chargé ('+(e&&e.message||e)+').'}
  $('bJ').disabled=false;
 }
 $('bJ').onclick=toRomaji;
