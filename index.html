@@ -290,6 +290,7 @@ body.live #stage{background:radial-gradient(700px 420px at 50% 115%,rgba(255,77,
  <div class="mixbox">
   <b>Mix</b>
   <p class="s" style="margin:2px 0 8px">Commence par « Mix auto », puis choisis un style. Les réglages s’entendent en direct pendant l’écoute.</p>
+  <p class="s" id="acn" hidden>Cette prise contient ta voix et la musique ensemble (enregistrées par le micro) : les réglages s’appliquent aux deux à la fois. Pour régler l’instru à part, chante avec un casque ou importe l’instru en fichier.</p>
   <button id="bAuto" class="p wide">Mix auto (recommandé)</button>
   <div class="chips" id="pres"></div>
   <div id="mixs"></div>
@@ -1086,7 +1087,13 @@ async function pitchTrack(id,buf){
  trackCache.set(id,out);return out;
 }
 function scoreOf(tr,a=0,b=Infinity){const v=tr.filter(p=>p.t>=a&&p.t<b);return v.length<8?null:Math.round(100*v.filter(p=>Math.abs(p.c)<25).length/v.length)}
-async function showScore(){
+// prise « tout en un » (voix + musique captées ensemble) : on cache ce qui n'a pas d'effet
+function mixMode(){
+ const one=!instru&&curAcoustic;$('acn').hidden=!one;
+ $('vi').closest('label').hidden=one;$('mdip').closest('label').hidden=one;
+ $('vv').closest('label').querySelector('.row span').textContent=one?'Volume de la prise':'Volume voix';
+}
+async function showScore(){mixMode();
  const t=proj&&proj.takes.find(x=>x.id===curTake);if(!t||!voice){$('psc').textContent='';return}
  $('psc').textContent='Analyse de la justesse…';
  const sc=scoreOf(await pitchTrack(t.id,voice));
