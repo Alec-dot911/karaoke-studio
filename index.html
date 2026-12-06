@@ -184,6 +184,9 @@ body.live.clipm #clipw{position:fixed;z-index:60;top:50%;left:50%;transform:tran
 body.live.clipm #sctl{position:fixed;left:16px;right:16px;width:auto;bottom:calc(18px + env(safe-area-inset-bottom));z-index:70;max-width:520px;margin:0 auto;opacity:0;pointer-events:none;transition:opacity .3s}
 body.live.clipm.ctl #sctl{opacity:1;pointer-events:auto}
 #clipHint{display:none;text-align:center;margin:0}body.live.clipm #clipHint{display:block}
+.mb{display:grid;gap:8px;margin-top:10px}.mb textarea{min-height:120px}
+.nf{margin-top:8px}
+#pick .pn{display:block;font-size:13px;font-weight:500;color:var(--dim);letter-spacing:0;margin-top:4px}
 /* carte d'installation */
 .inst{display:flex;gap:14px;align-items:flex-start;padding:16px;position:relative}
 .inst img{border-radius:12px;flex:none}
@@ -224,7 +227,7 @@ body.live #stage{background:radial-gradient(700px 420px at 50% 115%,rgba(255,77,
 
 <section class="card">
  <h2><i>1</i>Choisis ta musique</h2>
- <form id="sf" class="srch"><input id="q" type="search" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"><button class="p" aria-label="Chercher"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></form>
+ <form id="sf" class="srch"><input id="q" type="search" placeholder="Titre, artiste ou lien YouTube" autocomplete="off" enterkeyhint="search"><button class="p" aria-label="Chercher"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></form>
  <div id="res"></div>
  <div id="pick"></div>
  <div id="jp" hidden><div class="two"><button id="bJ">Romaji</button><button id="bJo">Japonais</button></div><div id="jst"></div></div>
@@ -378,23 +381,79 @@ async function prepare(){
 }
 let target=0,picked=false,found=[];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---------- recherche des paroles : titre, artiste ou lien YouTube ; plusieurs essais avant d'abandonner
+async function getJ(url,ms=9000){
+ let last;
+ for(const u of [url,'https://corsproxy.io/?url='+encodeURIComponent(url)]){
+  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);const r=await fetch(u,{signal:c.signal});clearTimeout(t);if(r.ok)return await r.json();last=new Error('code '+r.status)}
+  catch(e){last=e.name==='AbortError'?new Error('délai dépassé'):e}
+ }
+ throw last;
+}
+// nettoie un titre de vidéo : « Artiste - Titre (Clip officiel) [4K] ft. X » → artiste, titre
+function cleanTitle(t,author=''){
+ t=String(t||'').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu,'')
+  .replace(/\s*[\(\[【][^\)\]】]*(official|officiel|clip|video|vidéo|audio|lyrics?|paroles|visuali[sz]er|mv|m\/v|hd|4k|remaster|explicit|live|music)[^\)\]】]*[\)\]】]/gi,'')
+  .replace(/\s*\|.*$/,'').replace(/\s+(ft\.?|feat\.?|featuring)\s+.*$/i,'').replace(/["“”]/g,'').replace(/\s{2,}/g,' ').trim();
+ const m=t.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+ if(m)return{artist:m[1].trim(),title:m[2].trim()};
+ return{artist:String(author).replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/i,'').replace(/\s*(official|officiel)$/i,'').trim(),title:t};
+}
+const ytIdOf=v=>{const m=String(v).match(/(?:youtube\.com\/(?:watch\?.*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);return m&&m[1]};
+async function ytInfo(id){
+ const w='https://www.youtube.com/watch?v='+id;
+ try{const j=await getJ('https://noembed.com/embed?url='+encodeURIComponent(w));if(j.title)return j}catch(e){}
+ return await getJ('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(w));
+}
+function lyrRank(x,want){
+ let sc=x.syncedLyrics?3:0;
+ if(want.title&&ikey(x.trackName).includes(ikey(want.title)))sc+=4;
+ if(want.artist&&ikey(x.artistName).includes(ikey(want.artist).split(' ')[0]||'~'))sc+=3;
+ return sc;
+}
+let lastQ={artist:'',title:'',q:''};
 async function search(q){
  q=q.trim();if(!q)return;$('q').value=q;
  $('res').innerHTML='<p class="s">Recherche…</p>';
- const url='https://lrclib.net/api/search?q='+encodeURIComponent(q);
- let r=null,err='';
- for(const u of [url,'https://corsproxy.io/?url='+encodeURIComponent(url)]){
-  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);r=await fetch(u,{signal:c.signal});clearTimeout(t);if(r.ok)break;err='code '+r.status}
-  catch(e){err=e.name==='AbortError'?'délai dépassé':(e.message||'réseau bloqué');r=null}
+ let want={artist:'',title:''};
+ const yid=ytIdOf(q);
+ if(yid){
+  $('res').innerHTML='<p class="s">Lecture du titre de la vidéo…</p>';
+  try{const j=await ytInfo(yid);want=cleanTitle(j.title,j.author_name);q=(want.artist+' '+want.title).trim();$('q').value=want.artist?want.artist+' - '+want.title:want.title}
+  catch(e){$('res').innerHTML='<p class="s">Impossible de lire ce lien. Tape plutôt le titre et l’artiste.</p>';return}
+ }else{const c=cleanTitle(q);if(c.artist)want=c;else want={artist:'',title:c.title};q=(want.artist+' '+want.title).trim()||q}
+ lastQ={...want,q};
+ const enc=encodeURIComponent,U='https://lrclib.net/api/search?';
+ const tries=[U+'q='+enc(q)];
+ if(want.artist)tries.push(U+'track_name='+enc(want.title)+'&artist_name='+enc(want.artist));
+ if(want.title&&want.title!==q)tries.push(U+'track_name='+enc(want.title));
+ const simple=q.replace(/\s*\(.*?\)\s*/g,' ').replace(/[^\p{L}\p{N}' ]+/gu,' ').replace(/\s{2,}/g,' ').trim();
+ if(simple&&simple!==q)tries.push(U+'q='+enc(simple));
+ const got=await Promise.allSettled(tries.map(u=>getJ(u)));
+ const seen=new Set();let all=[];
+ for(const g of got)if(g.status==='fulfilled'&&Array.isArray(g.value))for(const x of g.value)if(!seen.has(x.id)){seen.add(x.id);all.push(x)}
+ // dernier recours : paroles sans minutage (lyrics.ovh)
+ if(!all.some(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics))&&want.artist&&want.title){
+  try{const j=await getJ('https://api.lyrics.ovh/v1/'+enc(want.artist)+'/'+enc(want.title));if(j.lyrics)all.push({id:'ovh',trackName:want.title,artistName:want.artist,plainLyrics:j.lyrics.replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').trim(),duration:0})}catch(e){}
  }
- if(!r||!r.ok){
+ if(!got.some(g=>g.status==='fulfilled')&&!all.length){
   const off=location.protocol==='file:'||!/^https?:$/.test(location.protocol);
-  $('res').innerHTML='<p class="s">Recherche impossible ('+esc(err)+'). '+(off?'La page est ouverte en aperçu de fichier, qui bloque Internet : ouvre-la depuis un lien https (Netlify). ':'')+'En attendant, cherche sur <a style="color:var(--acc)" href="https://lrclib.net/search/'+encodeURIComponent(q)+'">lrclib.net</a> et colle les paroles dans « Voir / corriger les paroles ».</p>';
-  return}
- found=(await r.json()).filter(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics))
-  .sort((a,b)=>(!!b.syncedLyrics)-(!!a.syncedLyrics)).slice(0,8);
- $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?', '+esc(x.albumName):'')+', '+fmt(x.duration||0)+'</small></span><span class="tag'+(x.syncedLyrics?' y':'')+'">'+(x.syncedLyrics?'synchro':'texte seul')+'</span>'+((x.duration&&x.duration<150)?'<span class="tag y">version courte</span>':'')+(isJP(x.syncedLyrics||x.plainLyrics)?'<span class="tag">japonais</span>':(isJP(x.trackName+x.artistName)?'<span class="tag y">romaji</span>':''))+'</button>').join(''):'<p class="s">Aucun résultat. Essaie « artiste titre ».</p>';
+  $('res').innerHTML='<p class="s">Recherche impossible (réseau). '+(off?'La page est ouverte en aperçu de fichier, qui bloque Internet. ':'')+'</p>'+manualBox(q);return}
+ found=all.filter(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics)).sort((a,b)=>lyrRank(b,want)-lyrRank(a,want)).slice(0,8);
+ $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?', '+esc(x.albumName):'')+(x.duration?', '+fmt(x.duration):'')+'</small></span><span class="tag'+(x.syncedLyrics?' y">synchro':'">texte')+'</span>'+((x.duration&&x.duration<150)?'<span class="tag y">version courte</span>':'')+(isJP(x.syncedLyrics||x.plainLyrics)?'<span class="tag">japonais</span>':(isJP(x.trackName+x.artistName)?'<span class="tag y">romaji</span>':''))+'</button>').join('')+'<details class="nf"><summary>Pas le bon titre ?</summary>'+manualBox(q)+'</details>':'<p class="s">Paroles introuvables pour « '+esc(q)+' ».</p>'+manualBox(q);
 }
+// pas trouvé : on cherche les paroles sur Google, on les colle, et l'app continue comme d'habitude
+function manualBox(q){
+ return '<div class="mb"><a class="btn wide" target="_blank" rel="noopener" href="https://www.google.com/search?q='+encodeURIComponent(q+' paroles')+'">Chercher les paroles sur Google</a>'
+  +'<textarea id="mly" placeholder="Copie les paroles depuis Google et colle-les ici"></textarea>'
+  +'<button id="bMly" class="p wide">Utiliser ces paroles</button></div>';
+}
+document.addEventListener('click',e=>{
+ if(!e.target.closest('#bMly'))return;
+ const t=$('mly').value.trim();if(!t)return $('mly').focus();
+ const w=lastQ.title?lastQ:cleanTitle($('q').value);
+ pickSong({trackName:w.title||$('q').value.trim()||'Mon titre',artistName:w.artist||'',plainLyrics:t,duration:0});
+});
 const isJP=t=>/[぀-ヿ一-鿿]/.test(t||'');
 let jpOrig=null;
 const loadJS=src=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>ko(new Error('script'));document.head.appendChild(e)});
@@ -678,11 +737,11 @@ $('bYl').onclick=()=>{const v=$('ylk').value.trim(),m=v.match(/(?:v=|youtu\.be\/
 try{$('ykey').value=localStorage.getItem('ytKey')||''}catch(e){}
 $('ykey').onchange=()=>{try{localStorage.setItem('ytKey',$('ykey').value.trim())}catch(e){}};
 $('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
-$('res').onclick=e=>{
- const b=e.target.closest('.it');if(!b)return;const x=found[+b.dataset.i];
- stopAll();picked=true;const nt=x.artistName+' - '+x.trackName;if(proj&&proj.title!==nt)detach();song=nt;target=x.duration||0;
+$('res').onclick=e=>{const b=e.target.closest('.it');if(b)pickSong(found[+b.dataset.i])};
+function pickSong(x){
+ stopAll();picked=true;const nt=x.artistName?x.artistName+' - '+x.trackName:x.trackName;if(proj&&proj.title!==nt)detach();song=nt;target=x.duration||0;
  $('ly').value=x.syncedLyrics||x.plainLyrics;parse();if(duo.on){duo.map=autoDuo();renderDuo();buildAll()}render(0);
- $('pick').textContent=song+(x.syncedLyrics?'':' (paroles sans minutage, utilise « Caler les paroles à la main »)');
+ $('pick').innerHTML=esc(song)+(x.syncedLyrics?'':'<small class="pn">Paroles sans minutage : pour qu’elles défilent en rythme, utilise « Caler les paroles à la main » (tu touches l’écran au début de chaque ligne).</small>');
  $('res').innerHTML='';$('lyd').open=true;lyFull=null;
  jpOrig=null;$('jp').hidden=!isJP($('ly').value);$('jst').textContent='';
  if(!$('jp').hidden)toRomaji();
