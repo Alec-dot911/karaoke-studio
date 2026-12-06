@@ -7,11 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Karaoké Studio</title>
 <style>
-/* VOICE: studio de poche, nuit, direct
-   IDEA: 3 gestes — choisir, chanter, partager ; le reste est rangé
-   PICTURE: plein écran paroles pendant la prise
-   COLOUR/TYPE: bordeaux profond, jaune projecteur, rouge REC ; system-ui
-   LAYOUT: une colonne, gros boutons, commandes en haut de l’écran pendant la prise */
+/* Direction : studio de nuit. Fond presque noir, lueur rose et ambre, cartes en verre fumé,
+   accent en dégradé, paroles façon lecteur moderne (ligne chantée nette, le reste estompé). */
 :root{--bg:#1b0710;--panel:#2a0d19;--ink:#f7eee9;--dim:#b79aa5;--acc:#ffd23f;--rec:#ff3b4e;--line:#47182b}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -98,23 +95,79 @@ body.live.yt #stage{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 #ytHint{text-align:center;color:var(--acc);font-weight:700;flex:none;margin:4px 0}
 #yst{color:var(--acc);font-size:14px;margin-top:6px;min-height:1.2em}
 .or{text-align:center;color:var(--dim);font-size:14px;margin:14px 0 6px}
+
+/* ---------- thème */
+:root{--bg:#0b0a10;--ink:#f4f1f8;--dim:#9b94a9;--acc:#ffb347;--rec:#ff3b5c;--line:rgba(255,255,255,.09);--grad:linear-gradient(120deg,#ff4d8d,#ffb347);--on-grad:#1a0b12}
+html{background:var(--bg)}
+body{background:radial-gradient(900px 520px at 15% -180px,rgba(255,77,141,.22),transparent 62%),radial-gradient(800px 480px at 105% -60px,rgba(255,179,71,.12),transparent 60%) no-repeat,var(--bg);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+main{padding-top:calc(20px + env(safe-area-inset-top))}
+h1{font-size:36px;font-weight:800;letter-spacing:-.035em;margin:10px 0 4px}
+h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tagline{color:var(--dim);margin:0 0 20px;font-size:15px}
+h2{font-size:19px;font-weight:700;letter-spacing:-.02em;margin:0 0 14px;gap:10px}
+h2 i{width:28px;height:28px;background:var(--grad);color:var(--on-grad);font-weight:800;font-size:14px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));border:1px solid var(--line);border-radius:24px;padding:20px;margin:14px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 24px 48px -30px rgba(0,0,0,.8);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+button,.btn{font-family:inherit;font-weight:650;border-radius:14px;background:rgba(255,255,255,.065);border:1px solid var(--line);color:var(--ink);transition:transform .12s ease,background .2s ease,box-shadow .2s ease}
+button:hover:not(:disabled),.btn:hover{background:rgba(255,255,255,.1)}
+button:active:not(:disabled),.btn:active{transform:scale(.98)}
+button.p,.btn.p{background:var(--grad);border-color:transparent;color:var(--on-grad);box-shadow:0 10px 28px -12px rgba(255,77,141,.75)}
+button.p:hover:not(:disabled){background:var(--grad);filter:brightness(1.06)}
+button.r{background:var(--rec);border-color:transparent;box-shadow:0 10px 28px -12px rgba(255,59,92,.85)}
+button.r:hover:not(:disabled){background:var(--rec);filter:brightness(1.08)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #ff7aa5;outline-offset:2px}
+.srch input,select,textarea{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;color:var(--ink);font-family:inherit}
+.srch input::placeholder,textarea::placeholder{color:#6f687c}
+textarea{border-radius:14px;padding:12px}
+.it{border-radius:16px;padding:12px 14px;background:rgba(255,255,255,.04)}
+.it b{font-weight:650}.it small{font-size:13px}
+.tag{background:rgba(255,255,255,.08);color:var(--dim);font-weight:650;padding:3px 10px}
+.tag.y{background:var(--grad);color:var(--on-grad)}
+.song .it.cur{border-color:#ff7aa5;background:rgba(255,77,141,.08)}
+.song .del.sure{background:var(--rec)}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pick{font-size:20px;font-weight:750;letter-spacing:-.02em;margin:10px 0 2px}
+#st,#vp,#tst,#jst,#yst{color:var(--acc)}
+.s{line-height:1.45}
+summary{font-weight:550;list-style:none;gap:8px}summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .2s;margin:0 4px 0 2px}
+details[open]>summary::before{transform:rotate(45deg)}
+.or{display:flex;align-items:center;gap:12px;text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:650}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.shift{background:rgba(0,0,0,.22);border-color:var(--line);border-radius:16px}
+.mixbox{border-top-color:var(--line)}
+.chips button{background:rgba(255,255,255,.06)}
+.chips button.on{background:var(--grad);color:var(--on-grad);border-color:transparent}
+.grp{color:#ff8fb1;text-transform:uppercase;letter-spacing:.1em;font-size:12px}
+input[type=range]{accent-color:#ff6f91}
+#out a{color:#ff8fb1;font-weight:650}
+#cv{border-radius:14px}
+/* scène : paroles façon lecteur moderne */
+body.live #stage{background:radial-gradient(700px 420px at 50% 115%,rgba(255,77,141,.28),transparent 65%),radial-gradient(600px 400px at 50% -10%,rgba(255,179,71,.10),transparent 60%),#07060a}
+#smode{background:rgba(255,255,255,.1);letter-spacing:.02em}
+#stitle{font-size:17px;letter-spacing:-.01em}
+#all p.l{font-size:27px;line-height:1.25;font-weight:750;letter-spacing:-.02em;color:rgba(255,255,255,.26);padding:9px 4px;background:none;transform-origin:left center;transition:color .25s ease,transform .25s ease,opacity .25s}
+#all p.l.on{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;transform:scale(1.05);font-weight:800}
+#cd{background:rgba(7,6,10,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#cd:not([hidden]){color:#ffb347;text-shadow:0 0 60px rgba(255,77,141,.6)}
+#time{font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-<h1>Karaoké Studio</h1>
+<h1>Karaoké <span>Studio</span></h1>
+<p class="tagline">Choisis un son, chante, réécoute-toi.</p>
 
 <section class="card">
  <h2>Mes chansons</h2>
  <div id="lib"><p class="s">Tes prises apparaîtront ici après ton premier enregistrement.</p></div>
- <button id="bNew" class="wide">＋ Nouvelle chanson</button>
+ <button id="bNew" class="wide">+ Nouvelle chanson</button>
  <p class="s">Seules tes prises sont gardées, dans l’app. Rien n’est mis dans ton téléphone tant que tu ne télécharges pas.</p>
 </section>
 
 <section class="card">
  <h2><i>1</i>Choisis ta musique</h2>
- <form id="sf" class="srch"><input id="q" type="search" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"><button class="p" aria-label="Chercher">🔍</button></form>
+ <form id="sf" class="srch"><input id="q" type="search" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"><button class="p" aria-label="Chercher"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></form>
  <div id="res"></div>
  <div id="pick"></div>
  <div id="jp" hidden><div class="two"><button id="bJ">Romaji</button><button id="bJo">Japonais</button></div><div id="jst"></div></div>
@@ -127,7 +180,7 @@ body.live.yt #stage{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
 <section class="card">
  <h2><i>2</i>Ajoute la musique</h2>
- <button id="bYt" class="p wide">🔍 Retrouver l’instru sur YouTube</button>
+ <button id="bYt" class="p wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Retrouver l’instru sur YouTube</button>
  <div id="ytr"></div>
  <div id="ytw" hidden><div id="ytp"></div></div>
  <div id="yst"></div>
@@ -136,12 +189,14 @@ body.live.yt #stage{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   <p class="s">Clé API YouTube (facultatif, rend la recherche plus fiable)</p>
   <div class="srch"><input id="ykey" placeholder="AIza…" autocomplete="off"></div>
  </details>
- <p class="s">Mode rapide : quand tu choisis un titre, l’app trouve toute seule l’instru sur YouTube. Rien à télécharger. Sans casque, le micro enregistre ta voix et la musique ensemble : à la réécoute et dans la vidéo, tu entends exactement ce qui a été chanté. Pour un son d’instru plus propre, importe le fichier.</p>
- <p class="or">— ou —</p>
+ <p class="s">Quand tu choisis un titre, l’app trouve l’instru sur YouTube toute seule. Pour un son plus propre à l’export, importe le fichier.</p>
+ <p class="or">ou</p>
  <label for="file" class="btn wide" role="button">Importer l’instru (fichier)</label>
+ <p class="s" style="margin-top:2px">Une instru importée est gardée dans l’app : la prochaine fois que tu choisis ce titre, elle se charge toute seule.</p>
+ <details id="ild"><summary><span>Mes instrus (<span id="icount">0</span>)</span></summary><div id="ilib"><p class="s">Aucune instru gardée pour l’instant.</p></div></details>
  <input type="file" id="file">
  <div id="st">Aucune instru chargée.</div>
- <label for="ref" class="btn wide" role="button">＋ Ajouter la vraie chanson (calage auto)</label>
+ <label for="ref" class="btn wide" role="button">+ Ajouter la vraie chanson (calage auto)</label>
  <input type="file" id="ref">
  <p class="s">Avec la vraie chanson (version avec la voix), l’app compare les deux sons et cale toute seule les paroles sur ton instru, même pour une version courte. Plus besoin de « Caler ».</p>
  <div id="tst"></div>
@@ -172,7 +227,7 @@ body.live.yt #stage{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
  <div class="mixbox">
   <b>Mix</b>
   <p class="s" style="margin:2px 0 8px">Commence par « Mix auto », puis choisis un style. Les réglages s’entendent en direct pendant l’écoute.</p>
-  <button id="bAuto" class="p wide">✨ Mix auto (recommandé)</button>
+  <button id="bAuto" class="p wide">Mix auto (recommandé)</button>
   <div class="chips" id="pres"></div>
   <div id="mixs"></div>
   <label class="chk"><input type="checkbox" id="mdip" checked> Faire de la place à la voix <small>conseillé : coché. Creuse légèrement les médiums de l’instru pour que ta voix ressorte.</small></label>
@@ -195,7 +250,7 @@ body.live.yt #stage{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   <button id="skip" hidden>Ligne pas chantée → passer</button>
  </div>
  <div id="pv"></div><div id="cur"></div><div id="nx"></div><div id="nx2"></div>
- <div id="ytHint" hidden>👇 Touche la vidéo pour lancer la musique</div>
+ <div id="ytHint" hidden>Touche la vidéo pour lancer la musique</div>
  <div id="time">0:00 / 0:00</div>
  <div id="all"></div>
  <div id="cd" hidden></div>
@@ -227,8 +282,8 @@ async function prepare(){
  if(!orig)return;
  instru=$('rm').checked?await removeVocals(orig):orig;
  if(cutB>cutA)instru=slice(instru,cutA,cutB);
- let m='Prêt : '+fmt(instru.duration)+($('rm').checked?' · voix atténuée':'');
- if(target&&Math.abs(target-instru.duration)>3)m+=' · ⚠ durée différente des paroles ('+fmt(target)+') : ce n’est peut-être pas la même version, ajuste via « Synchroniser » si ça décale.';
+ let m='Prêt : '+fmt(instru.duration)+($('rm').checked?', voix atténuée':'');
+ if(target&&Math.abs(target-instru.duration)>3)m+='. Attention : durée différente des paroles ('+fmt(target)+') : ce n’est peut-être pas la même version, ajuste via « Caler les paroles à la main » si ça décale.';
  st(m);$('dlI').disabled=false;ytShow();checkTV();render(0);
 }
 let target=0,picked=false,found=[];
@@ -248,7 +303,7 @@ async function search(q){
   return}
  found=(await r.json()).filter(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics))
   .sort((a,b)=>(!!b.syncedLyrics)-(!!a.syncedLyrics)).slice(0,8);
- $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?' · '+esc(x.albumName):'')+' · '+fmt(x.duration||0)+'</small></span><span class="tag'+(x.syncedLyrics?' y':'')+'">'+(x.syncedLyrics?'synchro':'texte seul')+'</span>'+((x.duration&&x.duration<150)?'<span class="tag y">version courte</span>':'')+(isJP(x.syncedLyrics||x.plainLyrics)?'<span class="tag">japonais</span>':(isJP(x.trackName+x.artistName)?'<span class="tag y">romaji</span>':''))+'</button>').join(''):'<p class="s">Aucun résultat. Essaie « artiste titre ».</p>';
+ $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?', '+esc(x.albumName):'')+', '+fmt(x.duration||0)+'</small></span><span class="tag'+(x.syncedLyrics?' y':'')+'">'+(x.syncedLyrics?'synchro':'texte seul')+'</span>'+((x.duration&&x.duration<150)?'<span class="tag y">version courte</span>':'')+(isJP(x.syncedLyrics||x.plainLyrics)?'<span class="tag">japonais</span>':(isJP(x.trackName+x.artistName)?'<span class="tag y">romaji</span>':''))+'</button>').join(''):'<p class="s">Aucun résultat. Essaie « artiste titre ».</p>';
 }
 const isJP=t=>/[぀-ヿ一-鿿]/.test(t||'');
 let jpOrig=null;
@@ -297,7 +352,7 @@ async function toRomaji(){
   $('jst').textContent='Conversion…';
   const out=src.split('\n').map(l=>{const m=l.match(/^((?:\[[^\]]*\]\s*)*)(.*)$/);return m[1]+(isJP(m[2])?lineRomaji(tok,m[2]):m[2])});
   jpOrig=src;$('ly').value=out.join('\n');lyFull=null;parse();if(instru)checkTV();render(pos());
-  $('jst').textContent='Paroles en romaji ✓';
+  $('jst').textContent='Paroles en romaji.';
  }catch(e){$('jst').textContent='Conversion impossible : le dictionnaire n’a pas pu être chargé ('+(e&&e.message||e)+').'}
  $('bJ').disabled=false;
 }
@@ -349,7 +404,7 @@ $('ref').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;$('tst').textContent='Lecture de la vraie chanson…';
  try{refBuf=await AC().decodeAudioData(await f.arrayBuffer())}catch(err){return $('tst').textContent='Impossible de lire ce fichier.'}
  if(!$('ly').value.trim()){const nm=f.name.replace(/\.[^.]+$/,'');search(nm.replace(/[_-]+/g,' ').replace(/[()\[\]]/g,' '))}
- if(instru)checkTV();else $('tst').textContent='Vraie chanson prête ✓ Ajoute maintenant l’instru.';
+ if(instru)checkTV();else $('tst').textContent='Vraie chanson prête. Ajoute maintenant l’instru.';
 };
 function fft(re,im){
  const n=re.length;
@@ -396,7 +451,7 @@ async function align(){
   keepLines(null,tf=>{const f=Math.round(tf*10);for(let t=0;t<nA;t++)if(Math.abs(t+offAt(t)-f)<=1)return t/10;return null});
   if(lines.length<3){$('ly').value=lyFull;parse();render(pos());$('tst').textContent='Les deux sons ne semblent pas correspondre : toutes les paroles sont affichées. Vérifie que c’est bien la même chanson.';return}
   const jumps=[...offs].filter((v,i)=>i&&v!==offs[i-1]).length;
-  $('tst').textContent='Paroles calées automatiquement ✓ ('+lines.length+' lignes gardées'+(jumps?', '+jumps+' coupe'+(jumps>1?'s':'')+' détectée'+(jumps>1?'s':''):'')+'). Ajuste avec « Décaler » si besoin.';
+  $('tst').textContent='Paroles calées automatiquement ('+lines.length+' lignes gardées'+(jumps?', '+jumps+' coupe'+(jumps>1?'s':'')+' détectée'+(jumps>1?'s':''):'')+'). Ajuste avec « Réglage des paroles » si besoin.';
  }catch(err){$('tst').textContent='Analyse impossible sur cet appareil.'}
 }
 // ---------- Mode rapide : la musique est jouée depuis YouTube (rien à télécharger)
@@ -445,7 +500,7 @@ const ytLoadApi=()=>ytApi||(ytApi=new Promise((ok,ko)=>{
  if(window.YT&&window.YT.Player)return ok();
  window.onYouTubeIframeAPIReady=ok;loadJS('https://www.youtube.com/iframe_api').catch(e=>{ytApi=null;ko(e)});
 }));
-function ytOk(){yst('Musique prête ✓'+(ytTitle?' « '+ytTitle+' »':'')+' · Appuie sur ● Enregistrer ou ▶ Écouter.');st('Musique : YouTube (mode rapide).')}
+function ytOk(){yst('Musique prête'+(ytTitle?' : '+ytTitle:'')+'. Appuie sur Enregistrer ou Écouter.');st('Musique : YouTube (mode rapide).')}
 async function ytLoad(id,title){
  stopAll();if(proj&&!loading&&(!proj.yt||proj.yt.id!==id))detach();
  ytId=id;ytTitle=title||'';ytReady=false;orig=instru=null;instruFile=null;$('dlI').disabled=true;
@@ -509,7 +564,7 @@ async function ytSearch(base,want={}){
  list.forEach(x=>x.sc=score(x,want));list.sort((a,b)=>b.sc-a.sc);
  ytFound=list.slice(0,8);
  const best=ytFound[0];
- $('ytr').innerHTML='<details><summary>Pas la bonne version ? En choisir une autre</summary>'+ytFound.map((x,i)=>'<button class="it" data-y="'+i+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.a||'')+(x.d?' · '+fmt(x.d):'')+'</small></span><span class="tag'+(i?'':' y')+'">'+(i?'Choisir':'Choisie')+'</span></button>').join('')+'</details>';
+ $('ytr').innerHTML='<details><summary>Pas la bonne version ? En choisir une autre</summary>'+ytFound.map((x,i)=>'<button class="it" data-y="'+i+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.a||'')+(x.d?', '+fmt(x.d):'')+'</small></span><span class="tag'+(i?'':' y')+'">'+(i?'Choisir':'Choisie')+'</span></button>').join('')+'</details>';
  ytLoad(best.id,best.t);
 }
 const wantNow=()=>picked?{title:song.split(' - ').slice(1).join(' - '),dur:target}:{};
@@ -523,11 +578,18 @@ $('res').onclick=e=>{
  const b=e.target.closest('.it');if(!b)return;const x=found[+b.dataset.i];
  stopAll();picked=true;const nt=x.artistName+' - '+x.trackName;if(proj&&proj.title!==nt)detach();song=nt;target=x.duration||0;
  $('ly').value=x.syncedLyrics||x.plainLyrics;parse();render(0);
- $('pick').textContent='♪ '+song+(x.syncedLyrics?' · paroles synchronisées':' · paroles sans minutage : utilise « Synchroniser »');
+ $('pick').textContent=song+(x.syncedLyrics?'':' (paroles sans minutage, utilise « Caler les paroles à la main »)');
  $('res').innerHTML='';$('lyd').open=true;lyFull=null;
  jpOrig=null;$('jp').hidden=!isJP($('ly').value);$('jst').textContent='';
  if(!$('jp').hidden)toRomaji();
- if(instru)prepare();else{st('Paroles chargées.');ytSearch(x.artistName+' '+x.trackName,{title:x.trackName,dur:x.duration||0})}
+ const k=ikey(nt);
+ if(instru&&(instruLoose||instruKey===k||!instruKey)){if(instruKey!==k)libSave(nt,false);prepare();return}
+ libFind(x.artistName,x.trackName).then(async e=>{
+  if(song!==nt)return;
+  if(e){await libLoad(e);if(e.loose)libSave(nt,false);return}
+  if(instru){orig=instru=null;instruFile=null;instruKey=null;$('dlI').disabled=true;ytShow()}
+  st('Paroles chargées.');ytSearch(x.artistName+' '+x.trackName,{title:x.trackName,dur:x.duration||0});
+ });
 };
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
@@ -535,7 +597,7 @@ $('file').onchange=async e=>{
  cutA=cutB=0;lyBeforeCut=null;if(lyFull!=null){$('ly').value=lyFull;lyFull=null;parse()}
  if(!picked){song=nm;search(nm.replace(/[_-]+/g,' ').replace(/\b(instru(mental)?|karaok[eé]|official|audio|lyrics?)\b/gi,'').replace(/[()\[\]]/g,' '))}
  st('Lecture du fichier…');
- try{orig=await AC().decodeAudioData(await f.arrayBuffer());instruFile=f;if(proj)detach();await prepare()}
+ try{orig=await AC().decodeAudioData(await f.arrayBuffer());instruFile=f;instruKey=null;instruLoose=false;if(proj)detach();await prepare();await libSave(picked?song:nm,!picked)}
  catch(err){st('Impossible de lire ce fichier audio.')}
 };
 $('rm').onchange=()=>{stopAll();prepare()};
@@ -610,7 +672,7 @@ function stopAll(){
 function writeLRC(){
  const keep=lines.some(l=>l.t!=null)?lines.filter(l=>l.t!=null):lines;
  $('ly').value=keep.map(l=>l.t!=null?lrcTag(l.t)+' '+l.x:l.x).join('\n');
- parse();st(synced()?'Paroles synchronisées ✓':'Synchro incomplète : relance « Synchroniser » pour finir.');
+ parse();st(synced()?'Paroles synchronisées.':'Synchro incomplète : relance « Caler les paroles à la main » pour finir.');
 }
 
 async function go(kind){
@@ -618,7 +680,7 @@ async function go(kind){
  const yt=ytOn();
  stopAll();AC().resume();parse();
  if(kind==='sync'){if(!lines.length)return st('Colle les paroles d’abord.');lines.forEach(l=>l.t=null);syncIdx=0}
- else if(lines.length&&!synced())st('Paroles pas encore synchronisées : utilise « Synchroniser ».');
+ else if(lines.length&&!synced())st('Paroles pas encore synchronisées : utilise « Caler les paroles à la main ».');
  if(kind==='rec'){
   const hp=$('hp').checked;recAcoustic=yt&&!hp;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:(hp||recAcoustic)?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
@@ -657,10 +719,48 @@ async function ensureRunning(){
 }
 // ---------- Mes chansons : seulement les prises, gardées dans l'app (IndexedDB)
 const DB=(()=>{let p;
- const open=()=>p||(p=new Promise((ok,ko)=>{const r=indexedDB.open('karaoke-studio',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}));
- const tx=async(m,fn)=>{const db=await open();return new Promise((ok,ko)=>{const t=db.transaction('songs',m),q=fn(t.objectStore('songs'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ko(t.error)})};
- return{all:()=>tx('readonly',s=>s.getAll()),get:id=>tx('readonly',s=>s.get(id)),put:o=>tx('readwrite',s=>s.put(o)),del:id=>tx('readwrite',s=>s.delete(id))};
+ const open=()=>p||(p=new Promise((ok,ko)=>{const r=indexedDB.open('karaoke-studio',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('songs'))d.createObjectStore('songs',{keyPath:'id'});if(!d.objectStoreNames.contains('instrus'))d.createObjectStore('instrus',{keyPath:'key'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}));
+ const tx=async(st,m,fn)=>{const db=await open();return new Promise((ok,ko)=>{const t=db.transaction(st,m),q=fn(t.objectStore(st));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ko(t.error)})};
+ const api=st=>({all:()=>tx(st,'readonly',s=>s.getAll()),get:id=>tx(st,'readonly',s=>s.get(id)),put:o=>tx(st,'readwrite',s=>s.put(o)),del:id=>tx(st,'readwrite',s=>s.delete(id))});
+ return Object.assign(api('songs'),{instrus:api('instrus')});
 })();
+// ---------- Mes instrus : chaque instru importée est gardée et rattachée à son titre
+const ikey=t=>norm(t).replace(/[^a-z0-9]+/g,' ').trim();
+let instruKey=null,instruLoose=false,iDel=null; // instruLoose : importée avant d'avoir choisi le titre
+async function libSave(title,loose){
+ if(!instruFile)return;
+ try{
+  if(instruKey&&instruLoose)await DB.instrus.del(instruKey);
+  const key=ikey(title)||('instru '+Date.now());
+  await DB.instrus.put({key,title,loose:!!loose,blob:instruFile,name:instruFile.name||title,dur:orig?orig.duration:0,date:Date.now()});
+  instruKey=key;instruLoose=!!loose;renderInstrus();
+ }catch(e){st('Instru chargée, mais pas gardée dans l’app (stockage plein ?).')}
+}
+async function libFind(artist,track){
+ try{
+  const e=await DB.instrus.get(ikey(artist+' - '+track));if(e)return e;
+  const all=await DB.instrus.all(),t=ikey(track),a=ikey(artist);
+  return all.find(x=>x.key.includes(t)&&x.key.includes(a))||all.find(x=>x.loose&&t.length>2&&x.key.includes(t))||null;
+ }catch(e){return null}
+}
+async function libLoad(e){
+ stopAll();st('Chargement de ton instru…');
+ cutA=cutB=0;lyBeforeCut=null;if(lyFull!=null){$('ly').value=lyFull;lyFull=null;parse()}
+ try{orig=await AC().decodeAudioData(await e.blob.arrayBuffer());instruFile=e.blob;instruKey=e.key;instruLoose=!!e.loose;await prepare();st('Instru retrouvée dans « Mes instrus » ('+fmt(instru.duration)+'). Export complet possible.')}
+ catch(err){st('Cette instru n’a pas pu être relue.')}
+}
+async function renderInstrus(){
+ let all=[];try{all=await DB.instrus.all()}catch(e){return}
+ all.sort((a,b)=>b.date-a.date);$('icount').textContent=all.length;
+ $('ilib').innerHTML=all.length?all.map(o=>'<div class="song"><button class="it'+(o.key===instruKey&&instru?' cur':'')+'" data-iload="'+esc(o.key)+'"><span><b>'+esc(o.title)+'</b><small>'+(o.dur?fmt(o.dur)+', ':'')+when(o.date)+'</small></span><span class="tag y">Charger</span></button><button class="del'+(iDel===o.key?' sure':'')+'" data-idel="'+esc(o.key)+'" aria-label="Supprimer">'+(iDel===o.key?'Supprimer ?':'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>')+'</button></div>').join(''):'<p class="s">Aucune instru gardée pour l’instant.</p>';
+}
+$('ilib').onclick=async e=>{
+ const d=e.target.closest('[data-idel]'),l=e.target.closest('[data-iload]');
+ if(d){const k=d.dataset.idel;if(iDel===k){await DB.instrus.del(k);if(instruKey===k)instruKey=null;iDel=null}else{iDel=k;setTimeout(()=>{if(iDel===k){iDel=null;renderInstrus()}},4000)}renderInstrus();return}
+ if(l){const o=await DB.instrus.get(l.dataset.iload);if(!o)return renderInstrus();
+  if(proj)detach();await libLoad(o);renderInstrus();
+  if(!picked||ikey(song)!==o.key){song=o.title;picked=false;search(o.title.replace(/ - /g,' ').replace(/[_-]+/g,' '))}}
+};
 let proj=null,loading=false,saveT=0,curTake=null,delArm=null,instruFile=null;
 function detach(){proj=null;curTake=null;renderTakes();renderLib()}
 async function saveProj(patch){
@@ -679,7 +779,7 @@ const when=t=>{const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString('fr-FR',
 async function renderLib(){
  let all=[];try{all=await DB.all()}catch(e){$('lib').innerHTML='<p class="s">Stockage indisponible dans ce navigateur.</p>';return}
  all=all.filter(o=>o.takes&&o.takes.length).sort((a,b)=>b.updated-a.updated);
- $('lib').innerHTML=all.length?all.map(o=>'<div class="song"><button class="pl p" data-play="'+o.id+'" aria-label="Écouter">▶</button><button class="it'+(proj&&proj.id===o.id?' cur':'')+'" data-open="'+o.id+'"><span><b>'+esc(o.title||'Sans titre')+'</b><small>'+when(o.updated)+' · '+o.takes.length+' prise'+(o.takes.length>1?'s':'')+'</small></span><span class="tag y">Ouvrir</span></button><button class="del'+(delArm===o.id?' sure':'')+'" data-del="'+o.id+'" aria-label="Supprimer">'+(delArm===o.id?'Supprimer ?':'🗑')+'</button></div>').join(''):'<p class="s">Tes prises apparaîtront ici après ton premier enregistrement.</p>';
+ $('lib').innerHTML=all.length?all.map(o=>'<div class="song"><button class="pl p" data-play="'+o.id+'" aria-label="Écouter">▶</button><button class="it'+(proj&&proj.id===o.id?' cur':'')+'" data-open="'+o.id+'"><span><b>'+esc(o.title||'Sans titre')+'</b><small>'+when(o.updated)+', '+o.takes.length+' prise'+(o.takes.length>1?'s':'')+'</small></span><span class="tag y">Ouvrir</span></button><button class="del'+(delArm===o.id?' sure':'')+'" data-del="'+o.id+'" aria-label="Supprimer">'+(delArm===o.id?'Supprimer ?':'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>')+'</button></div>').join(''):'<p class="s">Tes prises apparaîtront ici après ton premier enregistrement.</p>';
 }
 $('lib').onclick=async e=>{
  const d=e.target.closest('[data-del]'),o=e.target.closest('[data-open]'),pl=e.target.closest('[data-play]');
@@ -691,21 +791,21 @@ function resetAll(){
  stopAll();proj=null;curTake=null;picked=false;song='Ma reprise';orig=instru=refBuf=voice=null;instruFile=null;lyFull=null;lastAlign=null;target=0;cutA=cutB=0;jpOrig=null;
  loading=true;$('ly').value='';parse();setShift(0);loading=false;
  $('pick').textContent='';$('res').innerHTML='';$('q').value='';$('mix').hidden=true;$('tv').hidden=true;$('jp').hidden=true;
- ytId=null;ytTitle='';ytReady=false;try{ytP&&ytP.stopVideo()}catch(e){}ytShow();$('ytr').innerHTML='';yst('');
+ instruKey=null;instruLoose=false;ytId=null;ytTitle='';ytReady=false;try{ytP&&ytP.stopVideo()}catch(e){}ytShow();$('ytr').innerHTML='';yst('');
  st('Aucune instru chargée.');$('tst').textContent='';$('vp').textContent='';$('out').innerHTML='';$('dlI').disabled=true;renderTakes();render(0);renderLib();
 }
 $('bNew').onclick=()=>{resetAll();window.scrollTo({top:0,behavior:'smooth'})};
 async function openProj(id,scroll){
  const o=await DB.get(id);if(!o)return renderLib();
  resetAll();loading=true;proj=o;picked=true;song=o.title||'Ma reprise';
- $('pick').textContent='♪ '+song;$('ly').value=o.lyrics||'';parse();
+ $('pick').textContent=song;$('ly').value=o.lyrics||'';parse();
  setShift(o.shift||0);
  if(o.mix){MIXIDS.forEach(k=>{if(o.mix[k]!=null){$(k).value=o.mix[k];mixLabel(k)}});if(o.mix.mdip!=null)$('mdip').checked=o.mix.mdip}
  try{
   if(o.instru){st('Chargement…');instruFile=o.instru.blob;orig=await AC().decodeAudioData(await o.instru.blob.arrayBuffer());await prepare()}
   else if(o.yt)await ytLoad(o.yt.id,o.yt.title);
   await loadTake(o.takes[o.takes.length-1].id);
-  st('Prise rouverte ✓ Écoute-la ou télécharge-la dans « Ta prise ».');
+  st('Prise rouverte. Écoute-la ou télécharge-la dans « Ta prise ».');
  }catch(e){st('Cette prise n’a pas pu être relue.')}
  loading=false;renderTakes();renderLib();render(0);
  if(scroll)$('mix').scrollIntoView({behavior:'smooth'});
@@ -716,10 +816,10 @@ async function loadTake(id){
 }
 function renderTakes(){
  const ts=proj?proj.takes||[]:[];$('tkw').hidden=ts.length<2;
- $('tk').innerHTML=ts.map((t,i)=>'<option value="'+t.id+'"'+(t.id===curTake?' selected':'')+'>Prise '+(i+1)+' · '+when(t.date)+'</option>').join('');
+ $('tk').innerHTML=ts.map((t,i)=>'<option value="'+t.id+'"'+(t.id===curTake?' selected':'')+'>Prise '+(i+1)+', '+when(t.date)+'</option>').join('');
 }
 $('tk').onchange=()=>{stopAll();loadTake(+$('tk').value).catch(()=>st('Prise illisible.'))};
-renderLib();
+renderLib();renderInstrus();
 async function recDone(){
  stream.getTracks().forEach(t=>t.stop());
  const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
@@ -754,7 +854,7 @@ const PRESETS={
  'Sans effet':{mhp:20,mlo:0,mpr:0,mair:0,mss:0,mcp:0,mrv:0,ve:0}
 };
 $('mixs').innerHTML=MIX.map(x=>x.g?'<div class="grp">'+x.g+'</div>':'<label class="sl"><div class="row"><span>'+x.l+'</span><span id="'+x.id+'L"></span></div><input type="range" id="'+x.id+'" min="'+x.min+'" max="'+x.max+'" step="'+(x.step||1)+'" value="'+x.d+'"><small>'+x.h+'</small></label>').join('');
-$('pres').innerHTML=Object.keys(PRESETS).map(k=>'<button data-pre="'+k+'">'+k+(k==='Anime / Rock'?' ★':'')+'</button>').join('');
+$('pres').innerHTML=Object.keys(PRESETS).map(k=>'<button data-pre="'+k+'">'+k+'</button>').join('');
 const mixLabel=id=>{const x=MIX.find(m=>m.id===id),v=+$(id).value;$(id+'L').textContent=(x.u===' dB'&&v>0?'+':'')+v+x.u};
 let liveN=null,irBuf=null;
 function readMix(){const v=id=>+$(id).value;return{vv:v('vv')/100,vi:v('vi')/100,ve:v('ve')/100,vo:v('vo')/1000,hp:v('mhp'),lo:v('mlo'),pr:v('mpr'),air:v('mair'),ss:v('mss'),cp:v('mcp')/100,rv:v('mrv')/100,dip:$('mdip').checked}}
@@ -847,11 +947,11 @@ $('bW').onclick=async()=>{
 function wrap(g,t,w){const out=[];let cur='';for(const word of t.split(' ')){const tr=cur?cur+' '+word:word;if(g.measureText(tr).width>w&&cur){out.push(cur);cur=word}else cur=tr}out.push(cur);return out}
 function frame(g,p){
  const W=720,H=1280,i=idxAt(p);
- const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#3a0d1f');bg.addColorStop(1,'#12040a');g.fillStyle=bg;g.fillRect(0,0,W,H);
- g.textAlign='center';g.fillStyle='#b79aa5';g.font='600 30px system-ui,sans-serif';g.fillText(song.slice(0,40),W/2,110);
+ const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#1c0f22');bg.addColorStop(1,'#07060a');g.fillStyle=bg;g.fillRect(0,0,W,H);const gl=g.createRadialGradient(W/2,H*1.05,0,W/2,H*1.05,W*.9);gl.addColorStop(0,'rgba(255,77,141,.35)');gl.addColorStop(1,'rgba(255,77,141,0)');g.fillStyle=gl;g.fillRect(0,0,W,H);const gr=g.createLinearGradient(40,0,W-40,0);gr.addColorStop(0,'#ff4d8d');gr.addColorStop(1,'#ffb347');
+ g.textAlign='center';g.fillStyle='#9b94a9';g.font='600 30px system-ui,sans-serif';g.fillText(song.slice(0,40),W/2,110);
  const draw=(l,y,size,col)=>{if(!l)return y;g.font='800 '+size+'px system-ui,sans-serif';g.fillStyle=col;for(const r of wrap(g,txt(l),640)){g.fillText(r,W/2,y);y+=size*1.2}return y+24};
- let y=470;y=draw(lines[i-1],y,34,'rgba(247,238,233,.35)');y=draw(lines[i]||{x:'♪'},y+10,58,'#ffd23f');y=draw(lines[i+1],y+10,38,'rgba(247,238,233,.85)');draw(lines[i+2],y,34,'rgba(247,238,233,.4)');
- g.fillStyle='#47182b';g.fillRect(60,H-120,W-120,8);g.fillStyle='#ffd23f';g.fillRect(60,H-120,(W-120)*Math.min(1,p/(instru||voice).duration),8);
+ let y=470;y=draw(lines[i-1],y,34,'rgba(255,255,255,.28)');y=draw(lines[i]||{x:'♪'},y+10,58,gr);y=draw(lines[i+1],y+10,38,'rgba(255,255,255,.8)');draw(lines[i+2],y,34,'rgba(255,255,255,.32)');
+ g.fillStyle='rgba(255,255,255,.12)';g.fillRect(60,H-120,W-120,8);g.fillStyle=gr;g.fillRect(60,H-120,(W-120)*Math.min(1,p/(instru||voice).duration),8);
 }
 $('bV').onclick=async()=>{$('cv').classList.add('on');
  stopAll();AC().resume();parse();
