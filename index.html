@@ -222,7 +222,8 @@ body.live #stage{background:radial-gradient(700px 420px at 50% 115%,rgba(255,77,
   <label class="chk"><input type="checkbox" id="duo"> Chanter à deux <small>Chaque partie des paroles est attribuée à une voix et prend sa couleur pendant le chant.</small></label>
   <div id="duob" hidden>
    <div class="two"><input id="dn0" class="nm v0" value="Voix 1" aria-label="Nom de la voix 1"><input id="dn1" class="nm v1" value="Voix 2" aria-label="Nom de la voix 2"></div>
-   <p class="s">Touche une partie pour changer qui la chante.</p>
+   <p class="s">Les refrains sont chantés ensemble et les couplets alternent. Touche une partie seulement si tu veux changer.</p>
+   <button id="bDa" class="wide">Répartir automatiquement</button>
    <div id="duol"></div>
   </div>
  </details>
@@ -638,7 +639,7 @@ $('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
 $('res').onclick=e=>{
  const b=e.target.closest('.it');if(!b)return;const x=found[+b.dataset.i];
  stopAll();picked=true;const nt=x.artistName+' - '+x.trackName;if(proj&&proj.title!==nt)detach();song=nt;target=x.duration||0;
- $('ly').value=x.syncedLyrics||x.plainLyrics;parse();if(duo.on){duo.map=parts().map((q,k)=>k%2);renderDuo();buildAll()}render(0);
+ $('ly').value=x.syncedLyrics||x.plainLyrics;parse();if(duo.on){duo.map=autoDuo();renderDuo();buildAll()}render(0);
  $('pick').textContent=song+(x.syncedLyrics?'':' (paroles sans minutage, utilise « Caler les paroles à la main »)');
  $('res').innerHTML='';$('lyd').open=true;lyFull=null;
  jpOrig=null;$('jp').hidden=!isJP($('ly').value);$('jst').textContent='';
@@ -701,6 +702,12 @@ function parts(){
  return P.filter(q=>q.n>0);
 }
 let duo={on:false,map:[],n:['Voix 1','Voix 2']};
+// répartition automatique : le refrain (partie qui revient) se chante ensemble, les couplets alternent
+function autoDuo(){
+ const P=parts(),key=q=>lines.slice(q.i0,q.i1+1).map(l=>ikey(l.x)).filter(Boolean).slice(0,2).join('|');
+ const K=P.map(key),cnt={};K.forEach(k=>cnt[k]=(cnt[k]||0)+1);
+ let v=0;return P.map((q,k)=>cnt[K[k]]>1?2:(v++)%2);
+}
 const DUO_LBL=k=>k===2?'Ensemble':duo.n[k];
 function singerOf(i){if(!duo.on)return -1;const P=parts();for(let k=0;k<P.length;k++)if(i>=P[k].i0&&i<=P[k].i1)return duo.map[k]??k%2;return -1}
 function renderDuo(){
@@ -709,7 +716,8 @@ function renderDuo(){
  const P=parts();
  $('duol').innerHTML=P.length?P.map((q,k)=>{const v=duo.map[k]??k%2;return '<button class="dp s'+v+'" data-dp="'+k+'"><span>'+esc(q.label)+'</span><em>'+esc(DUO_LBL(v))+'</em></button>'}).join(''):'<p class="s">Il faut des paroles synchronisées pour le mode duo.</p>';
 }
-$('duo').onchange=()=>{duo.on=$('duo').checked;if(duo.on&&!duo.map.length)duo.map=parts().map((q,k)=>k%2);renderDuo();buildAll();queueSave()};
+$('duo').onchange=()=>{duo.on=$('duo').checked;if(duo.on&&!duo.map.length)duo.map=autoDuo();renderDuo();buildAll();queueSave()};
+$('bDa').onclick=()=>{duo.map=autoDuo();renderDuo();buildAll();queueSave()};
 $('duol').onclick=e=>{const b=e.target.closest('[data-dp]');if(!b)return;const k=+b.dataset.dp;duo.map[k]=((duo.map[k]??k%2)+1)%3;renderDuo();buildAll();queueSave()};
 ['dn0','dn1'].forEach((id,k)=>$(id).oninput=()=>{duo.n[k]=$(id).value.trim()||('Voix '+(k+1));renderDuo();queueSave()});
 
