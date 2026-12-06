@@ -99,6 +99,8 @@ body.live.yt #ytw{z-index:60;left:auto;right:12px;bottom:calc(10px + env(safe-ar
 body.live.yt #stage{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 #ytHint{text-align:center;color:var(--acc);font-weight:700;flex:none;margin:4px 0}
 #yst{color:var(--acc);font-size:14px;margin-top:6px;min-height:1.2em}
+body:not(.live) #ytw.pv{position:relative;left:auto;bottom:auto;width:100%;height:auto;aspect-ratio:16/9;opacity:1;pointer-events:auto;border-radius:16px;margin:10px 0;background:#000}
+#ytr .it.y{border-color:#ff7aa5;background:rgba(255,77,141,.08)}
 .or{text-align:center;color:var(--dim);font-size:14px;margin:14px 0 6px}
 
 /* ---------- thème */
@@ -235,6 +237,7 @@ body.live #stage{background:radial-gradient(700px 420px at 50% 115%,rgba(255,77,
  <div id="ytr"></div>
  <div id="ytw" hidden><div id="ytp"></div></div>
  <div id="yst"></div>
+ <button id="bPv" class="wide" hidden>▶ Écouter un extrait</button>
  <details id="ylkd"><summary>Coller un lien YouTube</summary>
   <div class="srch"><input id="ylk" placeholder="https://youtu.be/…" inputmode="url" autocomplete="off"><button id="bYl">OK</button></div>
   <p class="s">Clé API YouTube (facultatif, rend la recherche plus fiable)</p>
@@ -550,7 +553,7 @@ function ytFollow(){
  }
  if(mode==='rec'&&usingYt()&&ytPlaying&&mr&&mr.state==='recording'&&ytLast.v>=0)recOffs.push(ytEst()-recElapsed());
 }
-function ytShow(){$('ytw').hidden=!ytId||!!instru;document.body.classList.toggle('yt',ytOn())}
+function ytShow(){$('bPv').hidden=!ytOn();$('ytw').hidden=!ytId||!!instru;document.body.classList.toggle('yt',ytOn())}
 function ytPlay(from){
  clearTimeout(ytHintT);
  const p=new Promise(res=>{ytWait=res});
@@ -562,7 +565,21 @@ const ytLoadApi=()=>ytApi||(ytApi=new Promise((ok,ko)=>{
  if(window.YT&&window.YT.Player)return ok();
  window.onYouTubeIframeAPIReady=ok;loadJS('https://www.youtube.com/iframe_api').catch(e=>{ytApi=null;ko(e)});
 }));
-function ytOk(){yst('Musique prête'+(ytTitle?' : '+ytTitle:'')+'. Appuie sur Enregistrer ou Écouter.');st('Musique : YouTube (mode rapide).')}
+let pvT=0,pvOn=false,ytAfter=null;
+function pvStop(){
+ if(!pvOn)return;pvOn=false;clearTimeout(pvT);ytWait=null;$('ytw').classList.remove('pv');$('bPv').textContent='▶ Écouter un extrait';
+ try{if(!mode)ytP.pauseVideo()}catch(e){}
+}
+function pvStart(){
+ if(!ytOn()||mode)return;
+ if(pvOn)return pvStop();
+ pvOn=true;$('ytw').classList.add('pv');$('bPv').textContent='■ Arrêter l’extrait';
+ const d=ytP.getDuration?ytP.getDuration()||0:0,from=d>90?Math.round(d*.3):0;
+ ytPlay(from).then(()=>{if(pvOn){clearTimeout(pvT);pvT=setTimeout(pvStop,15000)}});
+ clearTimeout(pvT);pvT=setTimeout(()=>{if(pvOn&&!ytPlaying)yst('Si le son ne part pas, touche la vidéo.')},2500);
+}
+$('bPv').onclick=pvStart;
+function ytOk(){$('bPv').hidden=false;if(ytAfter){const f=ytAfter;ytAfter=null;setTimeout(f,50)}yst('Musique prête'+(ytTitle?' : '+ytTitle:'')+'. Appuie sur Enregistrer ou Écouter.');st('Musique : YouTube (mode rapide).')}
 async function ytLoad(id,title){
  stopAll();if(proj&&!loading&&(!proj.yt||proj.yt.id!==id))detach();
  ytId=id;ytTitle=title||'';ytReady=false;orig=instru=null;instruFile=null;$('dlI').disabled=true;
@@ -626,12 +643,12 @@ async function ytSearch(base,want={}){
  list.forEach(x=>x.sc=score(x,want));list.sort((a,b)=>b.sc-a.sc);
  ytFound=list.slice(0,8);
  const best=ytFound[0];
- $('ytr').innerHTML='<details><summary>Pas la bonne version ? En choisir une autre</summary>'+ytFound.map((x,i)=>'<button class="it" data-y="'+i+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.a||'')+(x.d?', '+fmt(x.d):'')+'</small></span><span class="tag'+(i?'':' y')+'">'+(i?'Choisir':'Choisie')+'</span></button>').join('')+'</details>';
+ $('ytr').innerHTML='<details><summary>Pas la bonne version ? En choisir une autre</summary>'+ytFound.map((x,i)=>'<button class="it'+(i?'':' y')+'" data-y="'+i+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.a||'')+(x.d?', '+fmt(x.d):'')+'</small></span><span class="tag'+(i?'':' y')+'">'+(i?'Choisir':'Choisie')+'</span></button>').join('')+'</details>';
  ytLoad(best.id,best.t);
 }
 const wantNow=()=>picked?{title:song.split(' - ').slice(1).join(' - '),dur:target}:{};
 $('bYt').onclick=()=>{const b=(picked?song.replace(/ - /,' '):$('q').value).trim();if(!b)return yst('Cherche d’abord ton titre à l’étape 1.');ytSearch(b,wantNow())};
-$('ytr').onclick=e=>{const b=e.target.closest('[data-y]');if(!b)return;const x=ytFound[+b.dataset.y];$('ytr').querySelectorAll('[data-y] .tag').forEach((t,i)=>{t.textContent=i===+b.dataset.y?'Choisie':'Choisir';t.classList.toggle('y',i===+b.dataset.y)});ytLoad(x.id,x.t)};
+$('ytr').onclick=e=>{const b=e.target.closest('[data-y]');if(!b)return;const x=ytFound[+b.dataset.y];$('ytr').querySelectorAll('[data-y]').forEach((it,i)=>{const on=i===+b.dataset.y,t=it.querySelector('.tag');t.textContent=on?'Choisie':'Choisir';t.classList.toggle('y',on);it.classList.toggle('y',on)});pvStop();if(x.id===ytId&&ytOn())return pvStart();ytAfter=pvStart;ytLoad(x.id,x.t)};
 $('bYl').onclick=()=>{const v=$('ylk').value.trim(),m=v.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/)||v.match(/^([\w-]{11})$/);if(!m)return yst('Lien YouTube non reconnu.');ytLoad(m[1],'')};
 try{$('ykey').value=localStorage.getItem('ytKey')||''}catch(e){}
 $('ykey').onchange=()=>{try{localStorage.setItem('ytKey',$('ykey').value.trim())}catch(e){}};
@@ -759,6 +776,7 @@ function ui(){
  if(live&&mode!=='rec')$('cd').hidden=true;if(live){onIdx=-2;$('all').scrollTop=0}
 }
 function stopAll(){
+ pvStop();
  const n=nodes;nodes=[];paused=false;n.forEach(s=>{try{s.stop()}catch(e){}});
  cancelAnimationFrame(raf);pgStop();stopAt=0;
  if(mode==='rec'&&mr&&mr.state!=='inactive')mr.stop();
