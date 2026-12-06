@@ -355,6 +355,12 @@ body.live #stage{background:radial-gradient(700px 420px at 50% 115%,rgba(255,77,
 const $=id=>document.getElementById(id);
 let ac=null,orig=null,instru=null,song='Ma reprise',lines=[],voice=null,nodes=[],t0=0,mode=null,syncIdx=0,mr=null,stream=null,chunks=[],raf=0;
 const AC=()=>ac||(ac=new(window.AudioContext||window.webkitAudioContext)());
+// iPhone : le mode silencieux coupe le son de l'app (pas celui de YouTube) ; on demande le mode « lecture »
+function audioMode(m){try{if(navigator.audioSession)navigator.audioSession.type=m}catch(e){}}
+audioMode('playback');
+// iPhone : un moteur audio créé avant l'accès au micro reste muet après la prise → on en refait un neuf au moment de réécouter
+let acTainted=false;
+function freshAC(){if(acTainted&&ac){try{ac.close()}catch(e){}ac=null;acTainted=false}const c=AC();try{c.resume()}catch(e){}return c}
 const st=m=>$('st').textContent=m;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')};
@@ -865,7 +871,7 @@ function stopAll(){
  const n=nodes;nodes=[];paused=false;n.forEach(s=>{try{s.stop()}catch(e){}});
  cancelAnimationFrame(raf);pgStop();stopAt=0;
  if(mode==='rec'&&mr&&mr.state!=='inactive')mr.stop();
- else if(mode==='rec'&&stream)stream.getTracks().forEach(t=>t.stop()); // arrêté avant que la musique démarre
+ else if(mode==='rec'&&stream){stream.getTracks().forEach(t=>t.stop());audioMode('playback')} // arrêté avant que la musique démarre
  if(mode==='sync')writeLRC();
  mode=null;ui();
 }
@@ -883,12 +889,13 @@ async function go(kind){
  else if(lines.length&&!synced())st('Paroles pas encore synchronisées : utilise « Caler les paroles à la main ».');
  if(kind==='rec'){
   const hp=$('hp').checked;recAcoustic=yt&&!hp;
+  audioMode('play-and-record');if(ac)acTainted=true;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:(hp||recAcoustic)?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
   catch(e){return st('Micro refusé ou indisponible. Ouvre l’app en https (ou en local) et autorise le micro.')}
   mode='rec';ui();
   if(!yt){
    // iPhone : un contexte audio créé avant l'accès au micro devient muet → on en recrée un
-   try{ac.close()}catch(e){}ac=new(window.AudioContext||window.webkitAudioContext)();
+   try{ac.close()}catch(e){}ac=new(window.AudioContext||window.webkitAudioContext)();acTainted=false;
    if(!await ensureRunning()){stream.getTracks().forEach(t=>t.stop());return}
   }
   for(let n=3;n>0;n--){$('cd').hidden=false;$('cd').textContent=n;await sleep(800);if(mode!=='rec'){$('cd').hidden=true;return stream.getTracks().forEach(t=>t.stop())}}
@@ -985,7 +992,7 @@ async function renderLib(){
 $('lib').onclick=async e=>{
  const d=e.target.closest('[data-del]'),o=e.target.closest('[data-open]'),pl=e.target.closest('[data-play]');
  if(d){const id=+d.dataset.del;if(delArm===id){await DB.del(id);if(proj&&proj.id===id){proj=null;$('mix').hidden=true;voice=null}delArm=null}else{delArm=id;setTimeout(()=>{if(delArm===id){delArm=null;renderLib()}},4000)}renderLib();return}
- if(pl){AC().resume();await openProj(+pl.dataset.play,false);if(voice&&hasMusic())$('bP').click();else if(voice&&ytId)st('La musique YouTube se charge : appuie sur ▶ Écouter dans « Ta prise ».');return}
+ if(pl){freshAC();await openProj(+pl.dataset.play,false);if(voice&&(instru||curAcoustic||ytOn()))playTake();else if(voice&&ytId)st('La musique YouTube se charge : appuie sur ▶ Écouter dans « Ta prise ».');return}
  if(o)openProj(+o.dataset.open,true);
 };
 function resetAll(){
@@ -1025,6 +1032,7 @@ function renderTakes(){
 $('tk').onchange=()=>{stopAll();loadTake(+$('tk').value).catch(()=>st('Prise illisible.'))};
 renderLib();renderInstrus();
 async function recDone(){
+ audioMode('playback');
  stream.getTracks().forEach(t=>t.stop());
  const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
  try{voice=await AC().decodeAudioData(await blob.arrayBuffer());const tk={id:Date.now(),date:Date.now(),blob,acoustic:recAcoustic};curAcoustic=recAcoustic;if(recOffs.length>10){tk.ytOff=median(recOffs);curYtOff=tk.ytOff}else curYtOff=0;recOffs=[];await saveProj({duo:{...duo},title:song,lyrics:lyFull??$('ly').value,instru:ytOn()?null:(proj?.instru||(instruFile&&{blob:instruFile,name:instruFile.name})),yt:ytOn()?{id:ytId,title:ytTitle}:null,takes:[...(proj?.takes||[]),tk].slice(-10)});curTake=tk.id;renderTakes();$('mix').hidden=false;showScore();renderComp();st('Prise enregistrée ('+fmt(voice.duration)+'). Règle le mix puis exporte.');$('mix').scrollIntoView({behavior:'smooth'})}
@@ -1298,6 +1306,7 @@ $('stage').addEventListener('click',e=>{
  if(document.body.classList.contains('ctl')){clearTimeout(ctlT);document.body.classList.remove('ctl')}else ctlShow();
 });
 $('bClip').onclick=()=>{
+ freshAC();
  if(!cReady||!voice)return;
  stopAll();AC().resume();parse();
  player=from=>{cPlay(from-clipOff);return[clipStub,cAudioStub]};
@@ -1308,6 +1317,7 @@ $('bO').onclick=()=>{stopAll();AC().resume();player=(from,when)=>{const s=ac.cre
 $('bP').onclick=()=>playTake();
 // réécoute de la prise courante, en entier ou d'un moment à un autre (temps de la musique)
 function playTake(from,until){
+ freshAC();
  if(!instru&&!curAcoustic&&!ytOn())return st(ytId?'La musique YouTube se charge, réessaie dans une seconde.':'Choisis d’abord la musique.');
  stopAll();AC().resume();parse();player=(from,when)=>{
  if(!instru&&curAcoustic){ // la prise contient déjà la musique : on réécoute juste l'enregistrement
