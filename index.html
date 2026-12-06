@@ -407,6 +407,32 @@ const musicDur=()=>instru?instru.duration:(ytOn()&&ytP.getDuration?ytP.getDurati
 const yst=m=>$('yst').textContent=m;
 const ytStub={stop(){ytWait=null;clearTimeout(ytHintT);$('ytHint').hidden=true;try{ytP.pauseVideo()}catch(e){}}};
 const usingYt=()=>nodes.includes(ytStub)&&!!ytP;
+// YouTube ne donne sa position que par à-coups : on la lisse avec l'horloge du téléphone
+let ytPlaying=false,ytLast={v:-1,at:0};
+function ytEst(){
+ if(!ytP)return 0;const v=ytP.getCurrentTime()||0,n=performance.now();
+ if(v!==ytLast.v)ytLast={v,at:n};
+ return ytPlaying?ytLast.v+Math.min(1,(n-ytLast.at)/1000):v;
+}
+// décalage mesuré pendant la prise : position de la musique quand ta voix commence
+let curYtOff=0,recOffs=[],recAct=0,recSeg=0;
+const median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[Math.floor(b.length/2)]:0};
+const recElapsed=()=>recAct+(performance.now()-recSeg)/1000;
+// réécoute : la voix suit la vidéo en continu et se recale si elle s'écarte
+let vSync=null,vBad=0;
+function voiceStop(){if(vSync){vSync.src.forEach(x=>{try{x.stop()}catch(e){}});vSync=null}}
+function voiceStart(){const g=graph(ac,ac.destination);liveN=g.N;const when=ac.currentTime+.03,from=ytEst()-curYtOff+.03;vSync={from,when,src:g(when,from)};vBad=0}
+const voiceStub={stop:voiceStop};
+function ytFollow(){
+ if(mode==='preview'&&usingYt()&&!paused){
+  if(!ytPlaying){voiceStop();return}
+  if(!vSync){voiceStart();return}
+  const want=ytEst()-curYtOff,have=vSync.from+(ac.currentTime-vSync.when);
+  vBad=Math.abs(have-want)>.12?vBad+1:0;
+  if(vBad>8){voiceStop();voiceStart()}
+ }
+ if(mode==='rec'&&usingYt()&&ytPlaying&&mr&&mr.state==='recording'&&ytLast.v>=0)recOffs.push(ytEst()-recElapsed());
+}
 function ytShow(){$('ytw').hidden=!ytId||!!instru;document.body.classList.toggle('yt',ytOn())}
 function ytPlay(from){
  clearTimeout(ytHintT);
@@ -431,7 +457,8 @@ async function ytLoad(id,title){
   onStateChange:e=>{
    const S=YT.PlayerState;
    if(e.data===S.CUED){ytReady=true;ytShow();ytOk()}
-   if(e.data===S.PLAYING){clearTimeout(ytHintT);$('ytHint').hidden=true;if(!ytTitle){try{ytTitle=ytP.getVideoData().title||''}catch(err){}}if(ytWait){const r=ytWait;ytWait=null;r()}}
+   if(e.data===S.PLAYING){ytPlaying=true;ytLast={v:-1,at:0};clearTimeout(ytHintT);$('ytHint').hidden=true;if(!ytTitle){try{ytTitle=ytP.getVideoData().title||''}catch(err){}}if(ytWait){const r=ytWait;ytWait=null;r()}}
+   if(e.data!==S.PLAYING)ytPlaying=false;
    if(e.data===S.ENDED&&mode&&usingYt())stopAll();
   },
   onError:e=>{ytReady=false;ytShow();yst(e.data===101||e.data===150?'Cette vidéo ne peut pas être lue dans une app (choix de son auteur) : choisis-en une autre.':'Vidéo illisible : choisis-en une autre.')}
@@ -529,11 +556,11 @@ const synced=()=>lines.length&&lines.every(l=>l.t!=null);
 function idxAt(p){p-=lyrShift;let i=-1;lines.forEach((l,k)=>{if(l.t!=null&&l.t<=p)i=k});return i}
 const txt=l=>l?(l.x||'♪'):'';
 let paused=false,pausePos=0,player=null;
-const pos=()=>mode&&ac?(paused?pausePos:(usingYt()?ytP.getCurrentTime()||0:ac.currentTime-t0)):0;
+const pos=()=>mode&&ac?(paused?pausePos:(usingYt()?ytEst():ac.currentTime-t0)):0;
 function startPlayer(from){const when=ac.currentTime+.05;t0=when-from;nodes=player(from,when)}
 function pauseToggle(){
  if(!mode||mode==='video'||!ac||!(nodes.length||paused))return;
- if(!paused){pausePos=pos();paused=true;const n=nodes;nodes=[];n.forEach(s=>{try{s.stop()}catch(e){}});if(mode==='rec'&&mr&&mr.state==='recording')mr.pause()}
+ if(!paused){pausePos=pos();paused=true;const n=nodes;nodes=[];n.forEach(s=>{try{s.stop()}catch(e){}});if(mode==='rec'&&mr&&mr.state==='recording'){mr.pause();recAct+=(performance.now()-recSeg)/1000}}
  else{paused=false;ac.resume();if(mode==='rec'&&mr&&mr.state==='paused'&&!ytOn())mr.resume();startPlayer(pausePos)}
  ui();
 }
@@ -559,7 +586,7 @@ function render(p){
  $('cur').style.setProperty('--p',(c&&mode==='sync'?100:pct*100)+'%');
  $('time').textContent=fmt(p)+' / '+fmt(musicDur());
 }
-function loop(){render(pos());raf=requestAnimationFrame(loop)}
+function loop(){ytFollow();render(pos());raf=requestAnimationFrame(loop)}
 
 function ui(){
  const busy=!!mode;
@@ -610,7 +637,7 @@ async function go(kind){
  if(yt){
   // la prise démarre au moment exact où la vidéo se lance, pour rester calée
   const rec=mr;let started=false;
-  player=from=>{ytPlay(from).then(()=>{if(mode!=='rec'||mr!==rec)return;if(!started){started=true;rec.start()}else if(rec.state==='paused')rec.resume()});return[ytStub]};
+  player=from=>{ytPlay(from).then(()=>{if(mode!=='rec'||mr!==rec)return;if(!started){started=true;recOffs=[];recAct=0;recSeg=performance.now();rec.start()}else if(rec.state==='paused'){recSeg=performance.now();rec.resume()}});return[ytStub]};
   paused=false;mode=kind;startPlayer(0);ui();loop();return;
  }
  player=(from,when)=>{const s=ac.createBufferSource();s.buffer=instru;s.connect(ac.destination);s.start(when,Math.min(from,instru.duration));s.onended=()=>{if(nodes[0]===s)stopAll()};return[s]};
@@ -685,7 +712,7 @@ async function openProj(id,scroll){
 }
 async function loadTake(id){
  const t=proj&&proj.takes.find(x=>x.id===id);if(!t)return;
- voice=await AC().decodeAudioData(await t.blob.arrayBuffer());curTake=id;$('mix').hidden=false;renderTakes();
+ voice=await AC().decodeAudioData(await t.blob.arrayBuffer());curTake=id;curYtOff=t.ytOff||0;$('mix').hidden=false;renderTakes();
 }
 function renderTakes(){
  const ts=proj?proj.takes||[]:[];$('tkw').hidden=ts.length<2;
@@ -696,7 +723,7 @@ renderLib();
 async function recDone(){
  stream.getTracks().forEach(t=>t.stop());
  const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
- try{voice=await AC().decodeAudioData(await blob.arrayBuffer());const tk={id:Date.now(),date:Date.now(),blob};await saveProj({title:song,lyrics:lyFull??$('ly').value,instru:ytOn()?null:(proj?.instru||(instruFile&&{blob:instruFile,name:instruFile.name})),yt:ytOn()?{id:ytId,title:ytTitle}:null,takes:[...(proj?.takes||[]),tk].slice(-10)});curTake=tk.id;renderTakes();$('mix').hidden=false;st('Prise enregistrée ('+fmt(voice.duration)+'). Règle le mix puis exporte.');$('mix').scrollIntoView({behavior:'smooth'})}
+ try{voice=await AC().decodeAudioData(await blob.arrayBuffer());const tk={id:Date.now(),date:Date.now(),blob};if(recOffs.length>10){tk.ytOff=median(recOffs);curYtOff=tk.ytOff}else curYtOff=0;recOffs=[];await saveProj({title:song,lyrics:lyFull??$('ly').value,instru:ytOn()?null:(proj?.instru||(instruFile&&{blob:instruFile,name:instruFile.name})),yt:ytOn()?{id:ytId,title:ytTitle}:null,takes:[...(proj?.takes||[]),tk].slice(-10)});curTake=tk.id;renderTakes();$('mix').hidden=false;st('Prise enregistrée ('+fmt(voice.duration)+'). Règle le mix puis exporte.');$('mix').scrollIntoView({behavior:'smooth'})}
  catch(e){st('Impossible de lire l’enregistrement ('+(mr.mimeType||'format inconnu')+').')}
 }
 function tap(){if(mode!=='sync'||syncIdx>=lines.length)return;lines[syncIdx].t=pos();syncIdx++;if(syncIdx>=lines.length)st('Toutes les lignes sont calées. Stop pour valider.')}
@@ -790,8 +817,8 @@ $('bO').onclick=()=>{stopAll();AC().resume();player=(from,when)=>{const s=ac.cre
 $('bP').onclick=()=>{
  if(!instru&&!ytOn())return st(ytId?'La musique YouTube se charge, réessaie dans une seconde.':'Choisis d’abord la musique.');
  stopAll();AC().resume();parse();player=(from,when)=>{
- if(!instru){ // YouTube joue l'instru, ta voix part pile quand la vidéo démarre
-  const n=[ytStub];ytPlay(from).then(()=>{if(nodes!==n)return;const g=graph(ac,ac.destination);liveN=g.N;n.push(...g(ac.currentTime+.03,(ytP.getCurrentTime()||from)+.03))});return n}
+ if(!instru){ // YouTube joue l'instru, ta voix la suit en continu (voir ytFollow)
+  ytPlay(from);return[ytStub,voiceStub]}
  const g=graph(ac,ac.destination);liveN=g.N;const n=g(when,from);n[0].onended=()=>{if(nodes===n)stopAll()};return n};startPlayer(0);mode='preview';ui();loop()};
 
 function wav(b){
