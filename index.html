@@ -177,9 +177,13 @@ body.live .card{-webkit-backdrop-filter:none;backdrop-filter:none}
 #clipw{width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;margin:10px 0}
 #clipp{width:100%;height:100%;border:0;display:block}
 #cstt{color:var(--acc);font-size:14px;min-height:1.2em}
-body.live.clipm #clipw{position:fixed;z-index:60;top:env(safe-area-inset-top);left:50%;transform:translateX(-50%);width:min(100vw,640px);margin:0;border-radius:0 0 16px 16px}
-body.live.clipm #stage{padding-top:calc(env(safe-area-inset-top) + min(56.25vw,360px) + 12px)}
-body.live.clipm #all p.l{font-size:22px}
+/* plein écran : seulement la vidéo, boutons cachés (touche l'écran pour les voir) */
+body.live.clipm #stage{background:#000;padding:0}
+body.live.clipm #shead,body.live.clipm #all,body.live.clipm #time,body.live.clipm #who,body.live.clipm #pgw,body.live.clipm #ytHint,body.live.clipm .stp.live{display:none!important}
+body.live.clipm #clipw{position:fixed;z-index:60;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100vw,177.78vh);width:min(100vw,177.78dvh);height:auto;margin:0;border-radius:0;pointer-events:none}
+body.live.clipm #sctl{position:fixed;left:16px;right:16px;width:auto;bottom:calc(18px + env(safe-area-inset-bottom));z-index:70;max-width:520px;margin:0 auto;opacity:0;pointer-events:none;transition:opacity .3s}
+body.live.clipm.ctl #sctl{opacity:1;pointer-events:auto}
+#clipHint{display:none;text-align:center;margin:0}body.live.clipm #clipHint{display:block}
 /* carte d'installation */
 .inst{display:flex;gap:14px;align-items:flex-start;padding:16px;position:relative}
 .inst img{border-radius:12px;flex:none}
@@ -329,6 +333,7 @@ body.live #stage{background:radial-gradient(700px 420px at 50% 115%,rgba(255,77,
  <div id="sctl">
   <div class="two"><button id="bPa">⏸ Pause</button><button id="bX" class="r">■ Terminer</button></div>
   <div class="stp live"><button data-sh="-0.5">− Plus tôt</button><span><small>Paroles</small><b class="shiftL">0,0 s</b></span><button data-sh="0.5">Plus tard +</button></div>
+  <p id="clipHint" class="s">Touche l’écran pour afficher ou cacher les boutons.</p>
   <button id="tap" class="p" hidden>Tape : la ligne commence</button>
   <button id="skip" hidden>Ligne pas chantée → passer</button>
  </div>
@@ -789,7 +794,7 @@ function ui(){
  ['bL','bS','bR','bP','bO','bW','bV'].forEach(id=>$(id).disabled=busy);
  $('bX').disabled=!busy;$('tap').hidden=$('skip').hidden=mode!=='sync';
  const live=!!mode&&mode!=='video';document.body.classList.toggle('live',live);document.body.classList.toggle('rec',mode==='rec');
- $('stitle').textContent=song;$('smode').textContent=paused?'⏸ Pause':({listen:'Écoute',sync:'Calage',rec:'● REC',preview:'Ta prise',clip:'Clip'}[mode]||'');document.body.classList.toggle('clipm',mode==='clip');
+ $('stitle').textContent=song;$('smode').textContent=paused?'⏸ Pause':({listen:'Écoute',sync:'Calage',rec:'● REC',preview:'Ta prise',clip:'Clip'}[mode]||'');document.body.classList.toggle('clipm',mode==='clip');if(mode!=='clip')document.body.classList.remove('ctl');
  document.body.classList.toggle('rec',mode==='rec'&&!paused);
  $('bPa').textContent=paused?'▶ Reprendre':'⏸ Pause';$('bPa').disabled=!(nodes.length||paused);
  $('bX').textContent=mode==='rec'?'■ Terminer':'■ Fermer';
@@ -1225,11 +1230,18 @@ $('cf').onsubmit=async e=>{
  $('cr').innerHTML=cFound.map((x,i)=>'<button class="it" data-c="'+i+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.a||'')+(x.d?', '+fmt(x.d):'')+'</small></span><span class="tag">Choisir</span></button>').join('');
 };
 $('cr').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const x=cFound[+b.dataset.c];$('cr').querySelectorAll('[data-c]').forEach(it=>{const on=it===b;it.classList.toggle('y',on);const t=it.querySelector('.tag');t.textContent=on?'Choisie':'Choisir';t.classList.toggle('y',on)});cLoad(x.id,x.t)};
+let ctlT=0;
+function ctlShow(){document.body.classList.add('ctl');clearTimeout(ctlT);ctlT=setTimeout(()=>document.body.classList.remove('ctl'),3000)}
+$('stage').addEventListener('click',e=>{
+ if(mode!=='clip')return;
+ if(e.target.closest('#sctl')){ctlShow();return}
+ if(document.body.classList.contains('ctl')){clearTimeout(ctlT);document.body.classList.remove('ctl')}else ctlShow();
+});
 $('bClip').onclick=()=>{
  if(!cReady||!voice)return;
  stopAll();AC().resume();parse();
  player=from=>{cPlay(from-clipOff);return[clipStub,cAudioStub]};
- paused=false;mode='clip';startPlayer(instru?0:curYtOff);ui();loop();
+ paused=false;mode='clip';startPlayer(instru?0:curYtOff);ui();loop();ctlShow();
  if(!instru&&!curAcoustic)cstt('Prise faite au casque : seule ta voix est jouée sous la vidéo.');
 };
 $('bO').onclick=()=>{stopAll();AC().resume();player=(from,when)=>{const s=ac.createBufferSource();s.buffer=voice;s.connect(ac.destination);s.start(when,Math.min(from,voice.duration));s.onended=()=>{if(nodes[0]===s)stopAll()};return[s]};startPlayer(0);mode='preview';ui();loop()};
