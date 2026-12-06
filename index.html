@@ -91,10 +91,10 @@ body.rec #smode{background:var(--rec);color:#fff;animation:blink 1.2s infinite}
 #cd[hidden]{display:none}
 #go{position:absolute;left:16px;right:16px;top:40%;z-index:2;min-height:72px;font-size:20px}#go[hidden]{display:none}
 /* mode rapide YouTube */
-#ytw{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;margin:10px 0;background:#000}
+#ytw{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
 #ytp{width:100%;height:100%;display:block;border:0}
-body.live.yt #ytw{position:fixed;z-index:60;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(92vw,380px);margin:0;box-shadow:0 0 0 1px var(--line)}
-body.live.yt #stage{padding-bottom:calc(min(92vw,380px)*9/16 + 22px + env(safe-area-inset-bottom))}
+body.live.yt #ytw{z-index:60;left:auto;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));width:200px;height:200px;opacity:1;pointer-events:auto;border-radius:12px;background:#000;box-shadow:0 0 0 1px var(--line)}
+body.live.yt #stage{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 #ytHint{text-align:center;color:var(--acc);font-weight:700;flex:none;margin:4px 0}
 #yst{color:var(--acc);font-size:14px;margin-top:6px;min-height:1.2em}
 .or{text-align:center;color:var(--dim);font-size:14px;margin:14px 0 6px}
@@ -127,7 +127,7 @@ body.live.yt #stage{padding-bottom:calc(min(92vw,380px)*9/16 + 22px + env(safe-a
 
 <section class="card">
  <h2><i>2</i>Ajoute la musique</h2>
- <button id="bYt" class="p wide">▶ Trouver la version karaoké sur YouTube</button>
+ <button id="bYt" class="p wide">🔍 Retrouver l’instru sur YouTube</button>
  <div id="ytr"></div>
  <div id="ytw" hidden><div id="ytp"></div></div>
  <div id="yst"></div>
@@ -136,7 +136,7 @@ body.live.yt #stage{padding-bottom:calc(min(92vw,380px)*9/16 + 22px + env(safe-a
   <p class="s">Clé API YouTube (facultatif, rend la recherche plus fiable)</p>
   <div class="srch"><input id="ykey" placeholder="AIza…" autocomplete="off"></div>
  </details>
- <p class="s">Mode rapide : rien à télécharger, tu chantes direct. L’export vidéo contiendra seulement ta voix (YouTube ne laisse pas récupérer le son). Pour une vidéo avec l’instru, importe le fichier.</p>
+ <p class="s">Mode rapide : quand tu choisis un titre, l’app trouve toute seule l’instru sur YouTube. Rien à télécharger. L’export vidéo contiendra seulement ta voix (YouTube ne laisse pas récupérer le son). Pour une vidéo avec l’instru, importe le fichier.</p>
  <p class="or">— ou —</p>
  <label for="file" class="btn wide" role="button">Importer l’instru (fichier)</label>
  <input type="file" id="file">
@@ -439,27 +439,55 @@ async function ytLoad(id,title){
 }
 async function getJSON(u,ms=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 const unent=s=>{const t=document.createElement('textarea');t.innerHTML=s;return t.value};
-const INV=['https://inv.nadeko.net','https://invidious.nerdvpn.de','https://yewtu.be','https://invidious.privacyredirect.com'];
-async function ytSearch(q){
- q=q.trim();if(!q)return yst('Choisis d’abord un titre à l’étape 1.');
- $('ytr').innerHTML='<p class="s">Recherche sur YouTube…</p>';
- let list=null;const key=$('ykey').value.trim();
- if(key){try{const j=await getJSON('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key));list=(j.items||[]).map(x=>({id:x.id.videoId,t:unent(x.snippet.title),a:unent(x.snippet.channelTitle)}))}catch(e){}}
- if(!list||!list.length)for(const h of INV){
-  const u=h+'/api/v1/search?type=video&q='+encodeURIComponent(q);
-  for(const v of [u,'https://corsproxy.io/?url='+encodeURIComponent(u)]){
-   try{const j=await getJSON(v,6000);if(Array.isArray(j)&&j.some(x=>x.videoId)){list=j.filter(x=>x.videoId).slice(0,6).map(x=>({id:x.videoId,t:x.title,a:x.author,d:x.lengthSeconds}));break}}catch(e){}
-  }
-  if(list)break;
- }
- if(!list||!list.length){
-  $('ytr').innerHTML='<p class="s">Recherche YouTube indisponible pour le moment. Ouvre <a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'">YouTube</a>, copie le lien de la vidéo (Partager → Copier le lien) et colle-le ci-dessous.</p>';
-  $('ylkd').open=true;return}
- ytFound=list;
- $('ytr').innerHTML=list.map((x,i)=>'<button class="it" data-y="'+i+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.a||'')+(x.d?' · '+fmt(x.d):'')+'</small></span><span class="tag y">Choisir</span></button>').join('');
+// Recherche : plusieurs sources lancées en même temps, la première qui répond gagne
+const PROX=[u=>'https://corsproxy.io/?url='+encodeURIComponent(u),u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)];
+const tmo=(pr,ms)=>Promise.race([pr,new Promise((_,ko)=>setTimeout(()=>ko(new Error('délai')),ms))]);
+const okList=l=>{if(!l||!l.length)throw new Error('vide');return l};
+const secs=t=>{if(typeof t==='number')return t;const p=String(t||'').split(':').map(Number);return p.reduce((a,v)=>a*60+v,0)||0};
+function findVR(o,out=[]){if(!o||typeof o!=='object')return out;if(o.videoRenderer&&o.videoRenderer.videoId)out.push(o.videoRenderer);else for(const k in o)findVR(o[k],out);return out}
+const fromVR=d=>okList(findVR(d).map(v=>({id:v.videoId,t:(v.title?.runs||[]).map(r=>r.text).join('')||v.title?.simpleText||'',a:v.ownerText?.runs?.[0]?.text||'',d:secs(v.lengthText?.simpleText)})));
+async function getText(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.text()}
+function ytSources(q){
+ const S=[],key=$('ykey').value.trim();
+ if(key)S.push(async()=>{const j=await getJSON('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key),9000);return okList((j.items||[]).map(x=>({id:x.id.videoId,t:unent(x.snippet.title),a:unent(x.snippet.channelTitle)})))});
+ // page de résultats YouTube lue via un relais (le navigateur ne peut pas la lire directement)
+ const page='https://www.youtube.com/results?hl=fr&sp=EgIQAQ%253D%253D&search_query='+encodeURIComponent(q);
+ for(const P of PROX)S.push(async()=>{const h=await getText(P(page)),m=h.match(/ytInitialData\s*=\s*(\{.+?\});\s*<\/script>/s);if(!m)throw new Error('page');return fromVR(JSON.parse(m[1]))});
+ for(const h of ['https://pipedapi.kavin.rocks','https://api.piped.private.coffee','https://pipedapi.adminforge.de'])
+  S.push(async()=>{const j=await getJSON(h+'/search?filter=videos&q='+encodeURIComponent(q),9000);return okList((j.items||[]).filter(x=>x.url&&/v=/.test(x.url)).map(x=>({id:x.url.split('v=')[1].slice(0,11),t:x.title,a:x.uploaderName,d:x.duration})))});
+ for(const h of ['https://inv.nadeko.net','https://invidious.nerdvpn.de','https://yewtu.be'])
+  S.push(async()=>{const j=await getJSON(h+'/api/v1/search?type=video&q='+encodeURIComponent(q),9000);return okList(j.filter(x=>x.videoId).map(x=>({id:x.videoId,t:x.title,a:x.author,d:x.lengthSeconds})))});
+ return S.map(f=>tmo(f(),12000));
 }
-$('bYt').onclick=()=>{const b=(picked?song.replace(/ - /,' '):$('q').value).trim();if(!b)return yst('Cherche d’abord ton titre à l’étape 1.');ytSearch(b+' karaoke')};
-$('ytr').onclick=e=>{const b=e.target.closest('[data-y]');if(!b)return;const x=ytFound[+b.dataset.y];$('ytr').innerHTML='';ytLoad(x.id,x.t)};
+// note chaque résultat : on veut l'instru du bon titre, de la bonne durée
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function score(x,want){
+ const t=norm(x.t);let sc=0;
+ if(/instru/.test(t))sc+=6;else if(/karaok|off ?vocal|backing/.test(t))sc+=3;
+ if(/beat|type beat/.test(t)&&!/instru/.test(t))sc-=1;
+ if(/cover|live|reaction|tuto|lesson|remix|slowed|sped|nightcore|8d|piano|guitar|acoustic|lyrics? video/.test(t))sc-=3;
+ if(want.title){const w=norm(want.title).split(/\W+/).filter(v=>v.length>1);const hit=w.filter(v=>t.includes(v)).length;sc+=w.length?4*hit/w.length:0;if(w.length&&!hit)sc-=4}
+ if(want.dur&&x.d){const df=Math.abs(x.d-want.dur);sc+=df<5?3:df<15?1.5:df>60?-2:0}
+ return sc;
+}
+async function ytSearch(base,want={}){
+ base=base.trim();if(!base)return yst('Cherche d’abord ton titre à l’étape 1.');
+ $('ytr').innerHTML='';yst('Recherche de l’instru sur YouTube…');
+ let list;
+ try{list=await Promise.any(ytSources(base+' instrumental'))}
+ catch(e){
+  yst('');$('ytr').innerHTML='<p class="s">Recherche YouTube impossible depuis ton réseau en ce moment. Ouvre <a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+encodeURIComponent(base+' instrumental')+'">YouTube</a>, copie le lien de l’instru (Partager → Copier le lien) et colle-le ci-dessous.</p>';
+  $('ylkd').open=true;return}
+ const seen=new Set();list=list.filter(x=>x.id&&!seen.has(x.id)&&seen.add(x.id));
+ list.forEach(x=>x.sc=score(x,want));list.sort((a,b)=>b.sc-a.sc);
+ ytFound=list.slice(0,8);
+ const best=ytFound[0];
+ $('ytr').innerHTML='<details><summary>Pas la bonne version ? En choisir une autre</summary>'+ytFound.map((x,i)=>'<button class="it" data-y="'+i+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.a||'')+(x.d?' · '+fmt(x.d):'')+'</small></span><span class="tag'+(i?'':' y')+'">'+(i?'Choisir':'Choisie')+'</span></button>').join('')+'</details>';
+ ytLoad(best.id,best.t);
+}
+const wantNow=()=>picked?{title:song.split(' - ').slice(1).join(' - '),dur:target}:{};
+$('bYt').onclick=()=>{const b=(picked?song.replace(/ - /,' '):$('q').value).trim();if(!b)return yst('Cherche d’abord ton titre à l’étape 1.');ytSearch(b,wantNow())};
+$('ytr').onclick=e=>{const b=e.target.closest('[data-y]');if(!b)return;const x=ytFound[+b.dataset.y];$('ytr').querySelectorAll('[data-y] .tag').forEach((t,i)=>{t.textContent=i===+b.dataset.y?'Choisie':'Choisir';t.classList.toggle('y',i===+b.dataset.y)});ytLoad(x.id,x.t)};
 $('bYl').onclick=()=>{const v=$('ylk').value.trim(),m=v.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/)||v.match(/^([\w-]{11})$/);if(!m)return yst('Lien YouTube non reconnu.');ytLoad(m[1],'')};
 try{$('ykey').value=localStorage.getItem('ytKey')||''}catch(e){}
 $('ykey').onchange=()=>{try{localStorage.setItem('ytKey',$('ykey').value.trim())}catch(e){}};
@@ -472,7 +500,7 @@ $('res').onclick=e=>{
  $('res').innerHTML='';$('lyd').open=true;lyFull=null;
  jpOrig=null;$('jp').hidden=!isJP($('ly').value);$('jst').textContent='';
  if(!$('jp').hidden)toRomaji();
- if(instru)prepare();else if(ytOn())ytOk();else{st('Paroles chargées. Choisis maintenant la musique à l’étape 2.');ytSearch(x.artistName+' '+x.trackName+' karaoke')}
+ if(instru)prepare();else{st('Paroles chargées.');ytSearch(x.artistName+' '+x.trackName,{title:x.trackName,dur:x.duration||0})}
 };
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
