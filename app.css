@@ -190,3 +190,34 @@ body.live #stage{background:radial-gradient(700px 420px at 50% 115%,rgba(255,77,
 #cd:not([hidden]){color:#ffb347;text-shadow:0 0 60px rgba(255,77,141,.6)}
 #time{font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ---------- 0.2 scène : lecteur YouTube visible en haut (≥ 200×200, règles YouTube), paroles au milieu, boutons en bas */
+#sctl{order:10;margin:6px auto 0}
+#shead{height:32px;flex:none}
+body.live.ytlive #shead{margin-bottom:216px}
+body.live.ytlive #ytw{top:calc(14px + env(safe-area-inset-top) + 40px);bottom:auto;left:0;right:0;margin:0 auto;width:min(100%,640px);height:200px;border-radius:0;box-shadow:none}
+body.live.ytlive #stage{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+/* petits écrans : on garde au moins 3 lignes de paroles lisibles */
+@media (max-height:700px){
+ body.live.ytlive .stp.live{display:none}
+ body.live.ytlive #sctl button{min-height:56px}
+ body.live.ytlive #all p.l{font-size:23px;padding:6px 4px}
+ body.live.ytlive #time{margin:2px 0}
+}
+/* téléphone en paysage : lecteur à gauche, paroles à droite */
+@media (orientation:landscape) and (max-height:500px){
+ body.live.ytlive #shead{margin-bottom:8px}
+ body.live.ytlive #ytw{top:calc(14px + env(safe-area-inset-top) + 40px);left:calc(16px + env(safe-area-inset-left));right:auto;margin:0;width:min(42vw,356px);height:200px;border-radius:12px}
+ body.live.ytlive #stage{padding-left:calc(32px + env(safe-area-inset-left) + min(42vw,356px))}
+}
+/* les marges de défilement des paroles ne doivent pas empêcher la zone de rétrécir (sinon les boutons sortent de l'écran) */
+body.live #all{padding-top:0;padding-bottom:0}
+body.live #all::before,body.live #all::after{content:"";display:block;height:50%}
+body.live #all::before{height:12%}
+/* petits écrans avec vidéo : le graphique de justesse devient une simple pastille texte (note + indication) */
+@media (max-height:700px){
+ body.live.ytlive #pgc{display:none}
+ body.live.ytlive #pgn{position:static;justify-content:center;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.06);width:max-content;margin:0 auto}
+}
+@media (max-height:700px){
+ body.live.ytlive #pgw{position:absolute;left:0;right:0;margin:0;bottom:calc(14px + env(safe-area-inset-bottom) + 56px + 12px);pointer-events:none;z-index:1}
+}
