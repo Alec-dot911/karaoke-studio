@@ -27,6 +27,7 @@
 
 <section class="card">
  <h2><i>1</i>Choisis ta chanson</h2>
+ <p class="s sub">On cherche les paroles qui défileront pendant que tu chantes.</p>
  <form id="sf" class="srch"><input id="q" type="search" placeholder="Quelle chanson ?" autocomplete="off" enterkeyhint="search"><button class="p" aria-label="Chercher"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></form>
  <div id="res"></div>
  <div id="pick"></div>
@@ -50,17 +51,18 @@
 </section>
 
 <section class="card">
- <h2><i>2</i>La musique</h2>
- <button id="bYt" class="p wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Retrouver la musique sur YouTube</button>
+ <h2><i>2</i>La version sans voix</h2>
+ <p class="s sub">C’est la musique sans le chanteur : c’est toi qui chantes par-dessus. Elle est cherchée toute seule dès que tu choisis une chanson.</p>
+ <button id="bYt" class="p wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Chercher la version sans voix</button>
  <div id="ytr"></div>
  <div id="ytw" hidden><div id="ytp"></div></div>
  <div id="yst"></div>
  <button id="bPv" class="wide" hidden>▶ Écouter un extrait</button>
- <details id="ylkd"><summary>Coller un lien YouTube</summary>
+ <details id="ylkd"><summary>Coller le lien d’une autre version (YouTube)</summary>
   <div class="srch"><input id="ylk" placeholder="https://youtu.be/…" inputmode="url" autocomplete="off"><button id="bYl">OK</button></div>
  </details>
  <p class="or">ou</p>
- <label for="file" class="btn wide" role="button">Importer un fichier audio</label>
+ <label for="file" class="btn wide" role="button">Importer ta version sans voix (fichier audio)</label>
  <input type="file" id="file">
  <details class="more"><summary>Plus d’options</summary>
  <p class="s" style="margin-top:2px">Une musique importée est gardée dans l’app : la prochaine fois que tu choisis ce titre, elle se charge toute seule.</p>
@@ -87,7 +89,7 @@
  <h2><i>3</i>Prêt à chanter ?</h2>
  <div class="ready" id="ready">
   <button class="rl" data-go="1"><span class="ri" id="rLyI">○</span><span class="rt"><b>Paroles</b><small id="rLy">Choisis une chanson</small></span><span class="rc">Changer</span></button>
-  <button class="rl" data-go="2"><span class="ri" id="rMuI">○</span><span class="rt"><b>Musique</b><small id="rMu">Pas encore chargée</small></span><span class="rc">Changer</span></button>
+  <button class="rl" data-go="2"><span class="ri" id="rMuI">○</span><span class="rt"><b>Version sans voix</b><small id="rMu">Pas encore chargée</small></span><span class="rc">Changer</span></button>
   <div class="rl"><span class="ri" aria-hidden="true">🎧</span><span class="rt"><b>Écouteurs</b><small id="rHp">Sans écouteurs, le micro capte aussi la musique</small></span></div>
   <div class="seg" role="radiogroup" aria-label="Écouteurs"><button data-hpc="0" role="radio">Aucun</button><button data-hpc="1" role="radio">Filaires</button><button data-hpc="2" role="radio">Sans fil</button></div>
   <div id="calw" hidden><button id="bCal" class="wide">Régler le décalage des écouteurs sans fil (10 s)</button><p class="s" id="calR"></p></div>
