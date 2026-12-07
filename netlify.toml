@@ -1,8 +1,11 @@
 # Netlify : publie le site et la recherche YouTube (netlify/functions/yt-search.mjs).
 # Le site est copié dans "public" pour ne pas publier node_modules ni le code de la fonction.
 [build]
-  command = "mkdir -p public && tar --exclude=./node_modules --exclude=./public --exclude=./netlify --exclude=./package.json --exclude=./package-lock.json --exclude=./netlify.toml --exclude=./README.md -cf - . | tar -xf - -C public"
+  command = "mkdir -p public && tar --exclude=./node_modules --exclude=./public --exclude=./netlify --exclude=./package.json --exclude=./package-lock.json --exclude=./netlify.toml --exclude=./README.md --exclude=./PUBLIER.txt -cf - . | tar -xf - -C public"
   publish = "public"
+  # Économise les crédits Netlify (15 par publication) : on ne publie que si PUBLIER.txt a changé.
+  # Pour publier : modifier PUBLIER.txt (par exemple y écrire la date et l'étape) en dernier.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- PUBLIER.txt"
 
 [functions]
   directory = "netlify/functions"
