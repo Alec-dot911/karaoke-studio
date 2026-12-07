@@ -347,6 +347,8 @@ const fromVR=d=>okList(findVR(d).map(v=>({id:v.videoId,t:(v.title?.runs||[]).map
 async function getText(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.text()}
 function ytSources(q){
  const S=[],key=$('ykey').value.trim();
+ // recherche officielle via notre fonction Netlify (clé gardée côté serveur, cache 30 jours)
+ S.push(async()=>{const j=await getJSON('/api/yt-search?q='+encodeURIComponent(q),4000);return okList(j.items)});
  if(key)S.push(async()=>{const j=await getJSON('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key),9000);return okList((j.items||[]).map(x=>({id:x.id.videoId,t:unent(x.snippet.title),a:unent(x.snippet.channelTitle)})))});
  // page de résultats YouTube lue via un relais (le navigateur ne peut pas la lire directement)
  const page='https://www.youtube.com/results?hl=fr&sp=EgIQAQ%253D%253D&search_query='+encodeURIComponent(q);
