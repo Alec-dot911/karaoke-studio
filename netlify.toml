@@ -1,0 +1,8 @@
+# Netlify : publie le site et la recherche YouTube (netlify/functions/yt-search.mjs).
+# Le site est copié dans "public" pour ne pas publier node_modules ni le code de la fonction.
+[build]
+  command = "mkdir -p public && tar --exclude=./node_modules --exclude=./public --exclude=./netlify --exclude=./package.json --exclude=./package-lock.json --exclude=./netlify.toml --exclude=./README.md -cf - . | tar -xf - -C public"
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
