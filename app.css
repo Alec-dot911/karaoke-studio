@@ -232,3 +232,15 @@ body.live #all::before{height:12%}
 #toast.on{opacity:1;transform:none;pointer-events:auto}
 /* pendant le chant, au-dessus des boutons Pause / Terminer */
 body.live #toast{bottom:calc(14px + env(safe-area-inset-bottom) + 76px)}
+
+/* ---------- design : page plus simple */
+#libc:not(:has(#lib .song)){display:none}
+details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
+details.more>summary{color:var(--dim);font-weight:600}
+.foot{text-align:center;margin:18px 8px 28px}
+/* ---------- design : scène lisible (texte centré, contraste suffisant, la ligne se remplit pendant qu'on chante) */
+#all p.l{text-align:center;color:rgba(255,255,255,.6);transform:none;transform-origin:center}
+#all p.l.on{color:transparent;background:linear-gradient(90deg,#ffb347 var(--p,0%),#fff var(--p,0%));-webkit-background-clip:text;background-clip:text;transform:none;font-weight:800}
+body.duo #all p.l.on{-webkit-background-clip:border-box;background-clip:border-box}
+/* le remplissage suit le texte lui-même (boîte ajustée au texte, centrée) */
+#all p.l.on{width:fit-content;max-width:100%;margin-left:auto;margin-right:auto}
