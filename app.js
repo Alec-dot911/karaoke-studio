@@ -90,7 +90,7 @@ async function search(q){
  }
  if(!got.some(g=>g.status==='fulfilled')&&!all.length){
   const off=location.protocol==='file:'||!/^https?:$/.test(location.protocol);
-  $('res').innerHTML='<p class="s">Recherche impossible (réseau). '+(off?'La page est ouverte en aperçu de fichier, qui bloque Internet. ':'')+'</p>'+manualBox(q);return}
+  $('res').innerHTML='<p class="s">Pas de connexion pour chercher les paroles. '+(off?'Ouvre l’app depuis son adresse web. ':'Vérifie ta connexion, puis réessaie. ')+'</p>'+manualBox(q);return}
  found=all.filter(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics)).sort((a,b)=>lyrRank(b,want)-lyrRank(a,want)).slice(0,8);
  $('res').innerHTML=found.length?found.map((x,i)=>'<button class="it" data-i="'+i+'"><span><b>'+esc(x.trackName)+'</b><small>'+esc(x.artistName)+(x.albumName?', '+esc(x.albumName):'')+(x.duration?', '+fmt(x.duration):'')+'</small></span><span class="tag'+(x.syncedLyrics?' y">synchro':'">texte')+'</span>'+((x.duration&&x.duration<150)?'<span class="tag y">version courte</span>':'')+(isJP(x.syncedLyrics||x.plainLyrics)?'<span class="tag">japonais</span>':(isJP(x.trackName+x.artistName)?'<span class="tag y">romaji</span>':''))+'</button>').join('')+'<details class="nf"><summary>Pas le bon titre ?</summary>'+manualBox(q)+'</details>':'<p class="s">Paroles introuvables pour « '+esc(q)+' ».</p>'+manualBox(q);
 }
@@ -361,7 +361,7 @@ async function ytSearch(base,want={}){
  let list;
  try{list=await Promise.any(ytSources(base+' instrumental'))}
  catch(e){
-  yst('');$('ytr').innerHTML='<p class="s">Recherche YouTube impossible depuis ton réseau en ce moment. Ouvre <a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+encodeURIComponent(base+' instrumental')+'">YouTube</a>, copie le lien de l’instru (Partager → Copier le lien) et colle-le ci-dessous.</p>';
+  yst('On n’a pas trouvé la musique automatiquement.');$('ytr').innerHTML='<p class="s">La musique ne s’est pas chargée. Deux solutions : <a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+encodeURIComponent(base+' instrumental')+'">choisis-la sur YouTube</a> (Partager → Copier le lien) et colle le lien ci-dessous, ou importe un fichier audio.</p>';
   $('ylkd').open=true;return}
  const seen=new Set();list=list.filter(x=>x.id&&!seen.has(x.id)&&seen.add(x.id));
  list.forEach(x=>x.sc=score(x,want));list.sort((a,b)=>b.sc-a.sc);
@@ -525,7 +525,7 @@ async function go(kind){
   const hp=$('hp').checked;recAcoustic=yt&&!hp;
   audioMode('play-and-record');if(ac)acTainted=true;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:(hp||recAcoustic)?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
-  catch(e){return st('Micro refusé ou indisponible. Ouvre l’app en https (ou en local) et autorise le micro.')}
+  catch(e){return st(/iPhone|iPad|iPod/.test(navigator.userAgent)?'Micro bloqué. Touche « aA » à gauche de l’adresse → Réglages du site → Micro → Autoriser, puis réessaie.':'Micro bloqué. Touche l’icône à gauche de l’adresse → Micro → Autoriser, puis réessaie.')}
   mode='rec';ui();
   if(!yt){
    // iPhone : un contexte audio créé avant l'accès au micro devient muet → on en recrée un
@@ -576,7 +576,7 @@ async function libSave(title,loose){
   const key=ikey(title)||('instru '+Date.now());
   await DB.instrus.put({key,title,loose:!!loose,blob:instruFile,name:instruFile.name||title,dur:orig?orig.duration:0,date:Date.now()});
   instruKey=key;instruLoose=!!loose;renderInstrus();
- }catch(e){st('Instru chargée, mais pas gardée dans l’app (stockage plein ?).')}
+ }catch(e){st('Musique chargée, mais l’app n’a pas pu la garder : le téléphone manque peut-être de place.')}
 }
 async function libFind(artist,track){
  try{
@@ -608,7 +608,7 @@ function detach(){proj=null;curTake=null;renderTakes();renderLib()}
 async function saveProj(patch){
  if(!proj)proj={id:Date.now(),created:Date.now(),takes:[]};
  Object.assign(proj,patch,{updated:Date.now()});
- try{await DB.put(proj)}catch(e){st('Impossible de garder la prise dans l’app (stockage plein ?). Télécharge-la pour ne pas la perdre.')}
+ try{await DB.put(proj)}catch(e){st('L’app n’a pas pu garder ta prise (le téléphone manque peut-être de place). Télécharge-la pour ne pas la perdre.')}
  renderLib();
 }
 function queueSave(){
@@ -927,7 +927,7 @@ $('cf').onsubmit=async e=>{
  e.preventDefault();const q=$('cq').value.trim();if(!q)return;
  const m=q.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);if(m){$('cr').innerHTML='';return cLoad(m[1],'')}
  $('cr').innerHTML='<p class="s">Recherche…</p>';
- let list;try{list=await Promise.any(ytSources(q))}catch(err){$('cr').innerHTML='<p class="s">Recherche impossible pour le moment. Colle le lien de la vidéo YouTube dans le champ.</p>';return}
+ let list;try{list=await Promise.any(ytSources(q))}catch(err){$('cr').innerHTML='<p class="s">La vidéo ne s’est pas trouvée automatiquement. Colle son lien YouTube dans le champ.</p>';return}
  const seen=new Set();cFound=list.filter(x=>x.id&&!seen.has(x.id)&&seen.add(x.id)).slice(0,6);
  $('cr').innerHTML=cFound.map((x,i)=>'<button class="it" data-c="'+i+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.a||'')+(x.d?', '+fmt(x.d):'')+'</small></span><span class="tag">Choisir</span></button>').join('');
 };
@@ -1024,4 +1024,19 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 $('bL').onclick=()=>go('listen');$('bS').onclick=()=>go('sync');$('bR').onclick=()=>go('rec');$('bX').onclick=stopAll;$('bPa').onclick=pauseToggle;$('tap').onclick=tap;
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&mode==='sync'){e.preventDefault();tap()}});
 $('ly').oninput=()=>{if(!mode){parse();render(0)}};
+}
+
+// ---------- un seul message à la fois, en bas de l'écran (près des boutons), lu par VoiceOver / TalkBack
+// Les anciennes zones de message restent dans le code mais sont masquées : tout ce qui s'y écrit s'affiche ici.
+{
+ const T=document.getElementById('toast');let hideT=0;
+ const BAD=/impossible|bloqué|refus|introuvable|pas trouvé|pas pu|ne s’est pas|manque|échec|erreur|vide/i;
+ const show=m=>{
+  m=String(m||'').trim();if(!m)return;
+  T.textContent=m;T.classList.toggle('bad',BAD.test(m));T.classList.toggle('wait',!BAD.test(m)&&/…$/.test(m));T.classList.add('on');
+  clearTimeout(hideT);hideT=setTimeout(()=>T.classList.remove('on'),/…$/.test(m)?15000:BAD.test(m)?8000:4000);
+ };
+ T.onclick=()=>T.classList.remove('on');
+ const obs=new MutationObserver(ms=>{for(const r of ms){const el=r.target.nodeType===1?r.target:r.target.parentElement;if(el)show(el.textContent)}});
+ for(const id of ['st','yst','tst','jst','vp','cst','cstt']){const el=document.getElementById(id);if(el)obs.observe(el,{childList:true,characterData:true,subtree:true})}
 }
