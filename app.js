@@ -316,7 +316,7 @@ function pvStart(){
  clearTimeout(pvT);pvT=setTimeout(()=>{if(pvOn&&!ytPlaying)yst('Si le son ne part pas, touche la vidéo.')},2500);
 }
 $('bPv').onclick=pvStart;
-function ytOk(){$('bPv').hidden=false;if(ytAfter){const f=ytAfter;ytAfter=null;setTimeout(f,50)}yst('Musique prête'+(ytTitle?' : '+ytTitle:'')+'. Appuie sur Enregistrer ou Écouter.');st('Musique : YouTube.')}
+function ytOk(){$('bPv').hidden=false;if(ytAfter){const f=ytAfter;ytAfter=null;setTimeout(f,50)}yst('Version sans voix prête'+(ytTitle?' : '+ytTitle:'')+'. Appuie sur Enregistrer ou Écouter.');st('Musique : YouTube.')}
 async function ytLoad(id,title){
  stopAll();if(proj&&!loading&&(!proj.yt||proj.yt.id!==id))detach();
  ytId=id;ytTitle=title||'';ytReady=false;orig=instru=null;instruFile=null;$('dlI').disabled=true;
@@ -358,11 +358,11 @@ function score(x,want){
 }
 async function ytSearch(base,want={}){
  base=base.trim();if(!base)return yst('Cherche d’abord ton titre à l’étape 1.');
- $('ytr').innerHTML='';ytTried.clear();yst('Recherche de la musique sur YouTube…');
+ $('ytr').innerHTML='';ytTried.clear();yst('Recherche de la version sans voix…');
  let list;
  try{list=await Promise.any(ytSources(base+' instrumental'))}
  catch(e){
-  yst('On n’a pas trouvé la musique automatiquement.');$('ytr').innerHTML='<p class="s">La musique ne s’est pas chargée. Deux solutions : <a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+encodeURIComponent(base+' instrumental')+'">choisis-la sur YouTube</a> (Partager → Copier le lien) et colle le lien ci-dessous, ou importe un fichier audio.</p>';
+  yst('Version sans voix pas trouvée automatiquement.');$('ytr').innerHTML='<p class="s">La version sans voix ne s’est pas chargée. Deux solutions : <a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+encodeURIComponent(base+' instrumental')+'">choisis-la sur YouTube</a> (Partager → Copier le lien) et colle le lien ci-dessous, ou importe un fichier audio.</p>';
   $('ylkd').open=true;return}
  const seen=new Set();list=list.filter(x=>x.id&&!seen.has(x.id)&&seen.add(x.id));
  list.forEach(x=>x.sc=score(x,want));list.sort((a,b)=>b.sc-a.sc);
@@ -1115,7 +1115,7 @@ $('ly').oninput=()=>{if(!mode){parse();render(0)}};
   const ly=s.nLines>0;$('rLyI').textContent=ly?'✓':'○';$('rLyI').classList.toggle('ok',ly);
   $('rLy').textContent=ly?(s.song+' — '+(s.synced?'paroles qui défilent':'paroles fixes')):'Choisis une chanson';
   $('rMuI').textContent=s.music?'✓':'○';$('rMuI').classList.toggle('ok',s.music);
-  $('rMu').textContent=s.music?(s.yt?'Version YouTube prête':'Fichier audio prêt'):'Pas encore chargée';
+  $('rMu').textContent=s.music?(s.yt?'Trouvée sur YouTube':'Ton fichier audio'):'Pas encore trouvée';
  };
  setInterval(tick,800);tick();
  if(LS.get('micIntro')==='1')$('rMi').textContent='Déjà expliqué : ton téléphone te le demandera si besoin';
