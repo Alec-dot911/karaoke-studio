@@ -244,3 +244,35 @@ details.more>summary{color:var(--dim);font-weight:600}
 body.duo #all p.l.on{-webkit-background-clip:border-box;background-clip:border-box}
 /* le remplissage suit le texte lui-même (boîte ajustée au texte, centrée) */
 #all p.l.on{width:fit-content;max-width:100%;margin-left:auto;margin-right:auto}
+/* ---------- retouches du designer : lisibilité et sens des couleurs */
+.srch input::placeholder,textarea::placeholder{color:#9b94a9}
+/* le bouton « Importer un fichier » montre le focus clavier de son champ caché */
+label.btn:has(+ input:focus-visible){outline:2px solid #ff7aa5;outline-offset:2px}
+/* le rouge veut dire « on enregistre » : en simple écoute, « Fermer » reste neutre */
+body.live:not(.rec) #bX{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.14);box-shadow:none}
+/* mode duo : couleurs plus lisibles + un repère qui ne dépend pas de la couleur (voix 2 en italique) */
+body.duo #all p.l.s0{color:rgba(255,92,147,.78)}body.duo #all p.l.s1{color:rgba(76,201,240,.78)}
+body.duo #all p.l.s1{font-style:italic}
+
+/* ---------- fenêtre d'explication (micro, résultat…) */
+.sheet{position:fixed;inset:0;z-index:120;display:grid;align-items:end;background:rgba(5,4,8,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.sheetb{background:#16131d;border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));max-width:560px;width:100%;margin:0 auto;box-shadow:0 -10px 40px rgba(0,0,0,.5);display:grid;gap:10px}
+.sheetb h3{margin:0;font-size:21px;letter-spacing:-.02em}
+.sheetb p{margin:0 0 6px;color:var(--dim);line-height:1.45}
+.sheeti{font-size:34px}
+
+/* ---------- fiche « Prêt à chanter » */
+.ready{display:grid;gap:8px;margin:0 0 14px}
+.ready .rl{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);min-height:56px;font:inherit;color:inherit}
+.ready button.rl{cursor:pointer}
+.ready .ri{flex:none;width:28px;height:28px;border-radius:99px;display:grid;place-items:center;background:rgba(255,255,255,.08);font-weight:800}
+.ready .ri.ok{background:#5ee6a8;color:#08130e}
+.ready .rt{flex:1;display:grid;line-height:1.3;min-width:0}
+.ready .rt small{color:var(--dim);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.ready .rc{flex:none;font-size:13px;color:#ff9ec0;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{min-height:44px;font-size:15px}
+.seg button.on{background:var(--grad);color:var(--on-grad);border-color:transparent}
+.tapbig{min-height:140px!important;font-size:24px!important}
+
+button.ghost{background:transparent;border-color:transparent;color:var(--dim)}
