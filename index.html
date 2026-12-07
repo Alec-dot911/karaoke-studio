@@ -16,7 +16,7 @@
 <body>
 <main>
 <h1>Karaoké <span>Studio</span></h1>
-<p class="tagline">Choisis un son, chante, réécoute-toi.</p>
+<p class="tagline">Les paroles défilent, tu chantes, tu te réécoutes.</p>
 <section class="card inst" id="inst" hidden>
  <img src="icon-192.png" alt="" width="48" height="48">
  <div><b>Mets l’app sur ton écran d’accueil</b>
@@ -26,18 +26,12 @@
 </section>
 
 <section class="card">
- <h2>Mes chansons</h2>
- <div id="lib"><p class="s">Tes prises apparaîtront ici après ton premier enregistrement.</p></div>
- <button id="bNew" class="wide">+ Nouvelle chanson</button>
- <p class="s">Tes prises restent sur ce téléphone, dans le navigateur. Rien n’est envoyé.</p>
-</section>
-
-<section class="card">
- <h2><i>1</i>Choisis ta musique</h2>
- <form id="sf" class="srch"><input id="q" type="search" placeholder="Titre, artiste ou lien YouTube" autocomplete="off" enterkeyhint="search"><button class="p" aria-label="Chercher"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></form>
+ <h2><i>1</i>Choisis ta chanson</h2>
+ <form id="sf" class="srch"><input id="q" type="search" placeholder="Quelle chanson ?" autocomplete="off" enterkeyhint="search"><button class="p" aria-label="Chercher"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></form>
  <div id="res"></div>
  <div id="pick"></div>
  <div id="jp" hidden><div class="two"><button id="bJ">Romaji</button><button id="bJo">Japonais</button></div><div id="jst"></div></div>
+ <details class="more"><summary>Plus d’options</summary>
  <div class="shift"><div><b>Réglage des paroles</b><div class="s" style="margin:0">Si les paroles arrivent trop tôt ou trop tard</div></div>
   <div class="stp"><button data-sh="-0.5" aria-label="Paroles plus tôt">−</button><b class="shiftL">0,0 s</b><button data-sh="0.5" aria-label="Paroles plus tard">+</button></div></div>
  <details id="lyd"><summary>Voir / modifier les paroles</summary>
@@ -52,11 +46,12 @@
    <div id="duol"></div>
   </div>
  </details>
+ </details>
 </section>
 
 <section class="card">
- <h2><i>2</i>Ajoute la musique</h2>
- <button id="bYt" class="p wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Retrouver l’instru sur YouTube</button>
+ <h2><i>2</i>La musique</h2>
+ <button id="bYt" class="p wide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Retrouver la musique sur YouTube</button>
  <div id="ytr"></div>
  <div id="ytw" hidden><div id="ytp"></div></div>
  <div id="yst"></div>
@@ -64,26 +59,27 @@
  <details id="ylkd"><summary>Coller un lien YouTube</summary>
   <div class="srch"><input id="ylk" placeholder="https://youtu.be/…" inputmode="url" autocomplete="off"><button id="bYl">OK</button></div>
  </details>
- <p class="s">Quand tu choisis un titre, l’app trouve l’instru sur YouTube toute seule. Pour un son plus propre à l’export, importe le fichier.</p>
  <p class="or">ou</p>
- <label for="file" class="btn wide" role="button">Importer l’instru (fichier)</label>
- <p class="s" style="margin-top:2px">Une instru importée est gardée dans l’app : la prochaine fois que tu choisis ce titre, elle se charge toute seule.</p>
- <details id="ild"><summary><span>Mes instrus (<span id="icount">0</span>)</span></summary><div id="ilib"><p class="s">Aucune instru gardée pour l’instant.</p></div></details>
+ <label for="file" class="btn wide" role="button">Importer un fichier audio</label>
  <input type="file" id="file">
- <div id="st">Aucune instru chargée.</div>
- <label for="ref" class="btn wide" role="button">+ Ajouter la vraie chanson (calage auto)</label>
+ <details class="more"><summary>Plus d’options</summary>
+ <p class="s" style="margin-top:2px">Une musique importée est gardée dans l’app : la prochaine fois que tu choisis ce titre, elle se charge toute seule.</p>
+ <details id="ild"><summary><span>Mes musiques (<span id="icount">0</span>)</span></summary><div id="ilib"><p class="s">Aucune musique gardée pour l’instant.</p></div></details>
+  <div id="st">Aucune musique chargée.</div>
+ <label for="ref" class="btn wide" role="button">+ Ajouter la vraie chanson (synchro auto)</label>
  <input type="file" id="ref">
- <p class="s">Avec la vraie chanson (version avec la voix), l’app compare les deux sons et cale toute seule les paroles sur ton instru, même pour une version courte. Plus besoin de « Caler ».</p>
+ <p class="s">Avec la vraie chanson (version avec la voix), l’app compare les deux sons et cale toute seule les paroles sur ta musique, même pour une version courte. Plus besoin de « Caler ».</p>
  <div id="tst"></div>
  <div id="tv" hidden><button id="bAr" class="wide">Remettre toutes les paroles</button></div>
- <details><summary>Options de l’instru</summary>
+ <details><summary>Réglages de la musique</summary>
   <label><input type="checkbox" id="rm"> Retirer la voix (si tu n’as que la version originale)</label>
   <label><input type="checkbox" id="hp"> J’ai un casque ou des écouteurs</label>
   <details id="cut"><summary>Couper une partie</summary>
    <div class="srch"><input id="ca" placeholder="Début 0:00" inputmode="decimal"><input id="cb" placeholder="Fin 1:30" inputmode="decimal"></div>
    <div class="two" style="margin-top:8px"><button id="bC">Couper</button><button id="bCr">Annuler</button></div>
   </details>
-  <button id="dlI" class="wide" disabled>Télécharger l’instru (WAV)</button>
+  <button id="dlI" class="wide" disabled>Télécharger la musique (WAV)</button>
+ </details>
  </details>
 </section>
 
@@ -111,11 +107,11 @@
  <div class="mixbox">
   <b>Mix</b>
   <p class="s" style="margin:2px 0 8px">Commence par « Mix auto », puis choisis un style. Les réglages s’entendent en direct pendant l’écoute.</p>
-  <p class="s" id="acn" hidden>Cette prise contient ta voix et la musique ensemble (enregistrées par le micro) : les réglages s’appliquent aux deux à la fois. Pour régler l’instru à part, chante avec un casque ou importe l’instru en fichier.</p>
+  <p class="s" id="acn" hidden>Cette prise contient ta voix et la musique ensemble (enregistrées par le micro) : les réglages s’appliquent aux deux à la fois. Pour régler la musique à part, chante avec un casque ou importe la musique en fichier.</p>
   <button id="bAuto" class="p wide">Mix auto (recommandé)</button>
   <div class="chips" id="pres"></div>
   <div id="mixs"></div>
-  <label class="chk"><input type="checkbox" id="mdip" checked> Faire de la place à la voix <small>conseillé : coché. Creuse légèrement les médiums de l’instru pour que ta voix ressorte.</small></label>
+  <label class="chk"><input type="checkbox" id="mdip" checked> Faire de la place à la voix <small>conseillé : coché. Creuse légèrement les médiums de la musique pour que ta voix ressorte.</small></label>
  </div>
  <details id="clipd"><summary>Regarder avec une vidéo (opening, clip)</summary>
   <p class="s">La vidéo passe sans son et ta prise joue par-dessus, avec les paroles. Pour regarder dans l’app seulement : la vidéo YouTube ne peut pas être exportée.</p>
@@ -131,7 +127,13 @@
  <div id="vp"></div>
  <div id="out"></div>
 </section>
-<p class="s">Sans casque, pose le téléphone devant toi. Avec une instru importée, elle est retirée du micro ; avec YouTube, le micro garde la musique avec ta voix.</p>
+<section class="card" id="libc">
+ <h2>Mes chansons</h2>
+ <div id="lib"><p class="s">Tes prises apparaîtront ici après ton premier enregistrement.</p></div>
+ <button id="bNew" class="wide">+ Nouvelle chanson</button>
+ <p class="s">Tes prises restent sur ce téléphone, dans le navigateur. Rien n’est envoyé.</p>
+</section>
+<p class="s foot">Conseil : avec des écouteurs filaires, ta voix est enregistrée seule et le son est plus propre.</p>
 </main>
 
 
@@ -152,7 +154,7 @@
  <div id="time">0:00 / 0:00</div>
  <div id="all"></div>
  <div id="cd" hidden></div>
- <button id="go" class="p" hidden>▶ Touche pour lancer l’instru</button>
+ <button id="go" class="p" hidden>▶ Touche pour lancer la musique</button>
 </div>
 
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
