@@ -180,7 +180,7 @@ $('bC').onclick=()=>{
 };
 $('bCr').onclick=()=>{stopAll();cutA=cutB=0;if(lyBeforeCut!=null){$('ly').value=lyBeforeCut;lyBeforeCut=null;parse()}prepare()};
 $('skip').onclick=()=>{if(mode!=='sync'||syncIdx>=lines.length)return;lines[syncIdx].t=null;syncIdx++;if(syncIdx>=lines.length)st('Toutes les lignes sont traitées. Stop pour valider.')};
-let lyrShift=0,lyFull=null,refBuf=null;
+let lyrShift=0,lyFull=null,refBuf=null,btLat=0;
 let lastAlign=null;
 function checkTV(){
  const full=lyFull??$('ly').value;
@@ -256,6 +256,7 @@ async function align(){
  }catch(err){$('tst').textContent='Analyse impossible sur cet appareil.'}
 }
 // ---------- Mode rapide : la musique est jouée depuis YouTube (rien à télécharger)
+const ytTried=new Set();
 let ytP=null,ytId=null,ytTitle='',ytReady=false,ytWait=null,ytApi=null,ytHintT=0,ytFound=[];
 const ytOn=()=>!instru&&ytReady&&!!ytId;
 const hasMusic=()=>!!instru||ytOn();
@@ -331,7 +332,7 @@ async function ytLoad(id,title){
    if(e.data!==S.PLAYING)ytPlaying=false;
    if(e.data===S.ENDED&&mode&&usingYt())stopAll();
   },
-  onError:e=>{ytReady=false;ytShow();yst(e.data===101||e.data===150?'Cette vidéo ne peut pas être lue dans une app (choix de son auteur) : choisis-en une autre.':'Vidéo illisible : choisis-en une autre.')}
+  onError:e=>{ytReady=false;ytTried.add(ytId);const nx=ytFound.find(x=>!ytTried.has(x.id));if(nx){yst('Cette version ne se lit pas ici : j’essaie la suivante…');ytLoad(nx.id,nx.t);return}ytShow();yst(e.data===101||e.data===150?'Aucune version trouvée ne peut être lue dans l’app. Colle le lien d’une autre vidéo ou importe un fichier audio.':'Vidéo illisible : colle le lien d’une autre vidéo ou importe un fichier audio.')}
  }});
 }
 async function getJSON(u,ms=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
@@ -357,7 +358,7 @@ function score(x,want){
 }
 async function ytSearch(base,want={}){
  base=base.trim();if(!base)return yst('Cherche d’abord ton titre à l’étape 1.');
- $('ytr').innerHTML='';yst('Recherche de la musique sur YouTube…');
+ $('ytr').innerHTML='';ytTried.clear();yst('Recherche de la musique sur YouTube…');
  let list;
  try{list=await Promise.any(ytSources(base+' instrumental'))}
  catch(e){
@@ -379,7 +380,7 @@ $('bYl').onclick=()=>{const v=$('ylk').value.trim(),m=v.match(/(?:v=|youtu\.be\/
 $('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
 $('res').onclick=e=>{const b=e.target.closest('.it');if(b)pickSong(found[+b.dataset.i])};
 function pickSong(x){
- stopAll();picked=true;const nt=x.artistName?x.artistName+' - '+x.trackName:x.trackName;if(proj&&proj.title!==nt)detach();song=nt;target=x.duration||0;
+ stopAll();picked=true;const nt=x.artistName&&!String(x.trackName||'').toLowerCase().startsWith(String(x.artistName).toLowerCase())?x.artistName+' - '+x.trackName:x.trackName;if(proj&&proj.title!==nt)detach();song=nt;target=x.duration||0;
  $('ly').value=x.syncedLyrics||x.plainLyrics;parse();if(duo.on){duo.map=autoDuo();renderDuo();buildAll()}render(0);
  $('pick').innerHTML=esc(song)+(x.syncedLyrics?'':'<small class="pn">Paroles sans minutage : pour qu’elles défilent en rythme, utilise « Caler les paroles à la main » (tu touches l’écran au début de chaque ligne).</small>');
  $('res').innerHTML='';$('lyd').open=true;lyFull=null;
@@ -418,7 +419,7 @@ function parse(){
  lines=out;buildAll();return lines;
 }
 const synced=()=>lines.length&&lines.every(l=>l.t!=null);
-function idxAt(p){p-=lyrShift;let i=-1;lines.forEach((l,k)=>{if(l.t!=null&&l.t<=p)i=k});return i}
+function idxAt(p){p-=lyrShift+btLat;let i=-1;lines.forEach((l,k)=>{if(l.t!=null&&l.t<=p)i=k});return i}
 const txt=l=>l?(l.x||'♪'):'';
 let paused=false,pausePos=0,player=null,stopAt=0;
 const pos=()=>mode&&ac?(paused?pausePos:(usingYt()?ytEst():usingClip()?cEst()+clipOff:ac.currentTime-t0)):0;
@@ -482,7 +483,7 @@ function render(p){
  $('cur').textContent=c?txt(c):(mode==='sync'?'Tape quand la 1re ligne commence':'♪');
  $('nx').textContent=txt(lines[i+1]);$('nx2').textContent=txt(lines[i+2]);
  let pct=0;
- if(c&&c.t!=null&&mode!=='sync'){const end=lines[i+1]?.t??(musicDur()||c.t+4);pct=Math.min(1,(p-lyrShift-c.t)/Math.max(.5,(end-c.t)*.9))}
+ if(c&&c.t!=null&&mode!=='sync'){const end=lines[i+1]?.t??(musicDur()||c.t+4);pct=Math.min(1,(p-lyrShift-btLat-c.t)/Math.max(.5,(end-c.t)*.9))}
  {const v=(c&&mode==='sync'?100:pct*100)+'%';$('cur').style.setProperty('--p',v);$('all').style.setProperty('--p',v)}
  $('time').textContent=fmt(p)+' / '+fmt(musicDur());
 }
@@ -669,7 +670,7 @@ async function recDone(){
  audioMode('playback');
  stream.getTracks().forEach(t=>t.stop());
  const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
- try{voice=await AC().decodeAudioData(await blob.arrayBuffer());const tk={id:Date.now(),date:Date.now(),blob,acoustic:recAcoustic};curAcoustic=recAcoustic;if(recOffs.length>10){tk.ytOff=median(recOffs);curYtOff=tk.ytOff}else curYtOff=0;recOffs=[];await saveProj({duo:{...duo},title:song,lyrics:lyFull??$('ly').value,instru:ytOn()?null:(proj?.instru||(instruFile&&{blob:instruFile,name:instruFile.name})),yt:ytOn()?{id:ytId,title:ytTitle}:null,takes:[...(proj?.takes||[]),tk].slice(-10)});curTake=tk.id;renderTakes();$('mix').hidden=false;showScore();renderComp();st('Prise enregistrée ('+fmt(voice.duration)+'). Règle le mix puis exporte.');$('mix').scrollIntoView({behavior:'smooth'})}
+ try{voice=await AC().decodeAudioData(await blob.arrayBuffer());const tk={id:Date.now(),date:Date.now(),blob,acoustic:recAcoustic};curAcoustic=recAcoustic;if(recOffs.length>10){tk.ytOff=median(recOffs);curYtOff=tk.ytOff}else curYtOff=0;recOffs=[];await saveProj({duo:{...duo},title:song,lyrics:lyFull??$('ly').value,instru:ytOn()?null:(proj?.instru||(instruFile&&{blob:instruFile,name:instruFile.name})),yt:ytOn()?{id:ytId,title:ytTitle}:null,takes:[...(proj?.takes||[]),tk].slice(-10)});curTake=tk.id;renderTakes();$('mix').hidden=false;showScore();renderComp();st('Prise enregistrée ('+fmt(voice.duration)+').');$('mix').scrollIntoView({behavior:'smooth'})}
  catch(e){st('Impossible de lire l’enregistrement ('+(mr.mimeType||'format inconnu')+').')}
 }
 function tap(){if(mode!=='sync'||syncIdx>=lines.length)return;lines[syncIdx].t=pos();syncIdx++;if(syncIdx>=lines.length)st('Toutes les lignes sont calées. Stop pour valider.')}
@@ -822,10 +823,10 @@ function mixMode(){
 }
 async function showScore(){mixMode();
  const t=proj&&proj.takes.find(x=>x.id===curTake);if(!t||!voice){$('psc').textContent='';return}
- $('psc').textContent='Analyse de la justesse…';
+ $('psc').textContent='Analyse de ta prise…';
  const sc=scoreOf(await pitchTrack(t.id,voice));
  if(curTake!==t.id)return;
- $('psc').innerHTML=sc==null?'Justesse : pas assez de chant détecté.':'Justesse : <b>'+sc+' %</b> des notes bien centrées'+(t.acoustic?' <span class="s">(la musique captée par le micro rend la mesure moins précise)</span>':'');
+ $('psc').innerHTML=sc==null?'Pas assez de chant détecté pour mesurer.':'Notes tenues : <b>'+sc+' %</b> <span class="s">(part des notes stables ; ne vérifie pas si c’est la bonne mélodie)</span>'+(t.acoustic?' <span class="s">(la musique captée par le micro rend la mesure moins précise)</span>':'');
 }
 
 // ---------- garder la meilleure partie : une prise choisie par partie, puis montage
@@ -1021,6 +1022,9 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
  $('bInstX').onclick=()=>{$('inst').hidden=true;try{localStorage.setItem('instX','1')}catch(e){}};
  addEventListener('appinstalled',()=>{$('inst').hidden=true});
 }
+window.kState=()=>({song,music:hasMusic(),yt:ytOn(),nLines:lines.length,synced:lines.length>0&&lines.every(l=>l.t!=null),live:!!mode});
+window.kSetBtLat=v=>{btLat=v};
+window.kAC=AC;
 $('bL').onclick=()=>go('listen');$('bS').onclick=()=>go('sync');$('bR').onclick=()=>go('rec');$('bX').onclick=stopAll;$('bPa').onclick=pauseToggle;$('tap').onclick=tap;
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&mode==='sync'){e.preventDefault();tap()}});
 $('ly').oninput=()=>{if(!mode){parse();render(0)}};
@@ -1053,4 +1057,114 @@ $('ly').oninput=()=>{if(!mode){parse();render(0)}};
  };
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',sync);
+}
+
+// ---------- avant la première demande de micro : on explique pourquoi (une seule fois)
+{
+ const b=document.getElementById('bR'),orig=b.onclick;let seen=false;
+ try{seen=localStorage.getItem('micIntro')==='1'}catch(e){}
+ b.onclick=e=>{
+  if(seen)return orig&&orig.call(b,e);
+  const d=document.createElement('div');d.className='sheet';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','micT');
+  d.innerHTML='<div class="sheetb"><div class="sheeti" aria-hidden="true">🎤</div><h3 id="micT">On va te demander ton micro</h3><p>C’est pour t’enregistrer pendant que tu chantes. Ta voix reste sur ce téléphone : rien n’est envoyé.</p><button class="p wide" id="micGo">Autoriser le micro</button><button class="wide" id="micNo">Pas maintenant</button></div>';
+  document.body.appendChild(d);d.querySelector('#micGo').focus();
+  const close=()=>d.remove();
+  d.querySelector('#micNo').onclick=close;d.onclick=ev=>{if(ev.target===d)close()};
+  d.querySelector('#micGo').onclick=ev=>{seen=true;try{localStorage.setItem('micIntro','1')}catch(x){}close();orig&&orig.call(b,ev)};
+ };
+}
+
+// ---------- fiche « Prêt à chanter » : état des paroles, de la musique, des écouteurs et du micro
+{
+ const $=id=>document.getElementById(id);
+ const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+ const card=n=>document.querySelectorAll('main > section.card')[n];
+ document.getElementById('ready').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;const c=[...document.querySelectorAll('main > section.card h2')].find(x=>x.querySelector('i')&&x.querySelector('i').textContent===g.dataset.go);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
+ // écouteurs : 0 aucun, 1 filaires, 2 sans fil
+ const HP=['Sans écouteurs, le micro capte aussi la musique','Ta voix est enregistrée seule','Les écouteurs sans fil ajoutent un léger retard : règle-le une fois'];
+ const setHp=v=>{
+  LS.set('ecouteurs',v);$('hp').checked=v!=='0';
+  document.querySelectorAll('[data-hpc]').forEach(b=>{const on=b.dataset.hpc===v;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
+  $('rHp').textContent=HP[+v];$('calw').hidden=v!=='2';
+  const lat=v==='2'?+(LS.get('btLat')||0):0;window.kSetBtLat&&window.kSetBtLat(lat);
+  $('calR').textContent=v==='2'&&lat?'Décalage réglé : '+Math.round(lat*1000)+' ms. Tu peux le refaire si les paroles semblent en avance.':'';
+ };
+ document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-hpc]');if(b)setHp(b.dataset.hpc)});
+ setHp(LS.get('ecouteurs')||($('hp').checked?'1':'0'));
+ // réglage du décalage : 8 clics réguliers, on tape à chaque clic entendu
+ $('bCal').onclick=async()=>{
+  const ac=window.kAC();try{await ac.resume()}catch(e){}
+  const N=10,gap=.6,t0=ac.currentTime+.8,p0=performance.now()+800,taps=[];
+  for(let i=0;i<N;i++){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=i%4?880:1320;g.gain.setValueAtTime(.0001,t0+i*gap);g.gain.exponentialRampToValueAtTime(.6,t0+i*gap+.005);g.gain.exponentialRampToValueAtTime(.0001,t0+i*gap+.08);o.connect(g).connect(ac.destination);o.start(t0+i*gap);o.stop(t0+i*gap+.1)}
+  const d=document.createElement('div');d.className='sheet';d.innerHTML='<div class="sheetb"><h3>Tape quand tu entends le clic</h3><p>Écoute dans tes écouteurs sans fil et touche le grand bouton à chaque clic, en rythme.</p><button class="p wide tapbig" id="calTap">Tape ici</button><button class="wide" id="calX">Annuler</button></div>';
+  document.body.appendChild(d);
+  const tap=()=>{taps.push(performance.now())};
+  d.querySelector('#calTap').addEventListener('pointerdown',tap);d.querySelector('#calX').onclick=()=>{d.remove()};
+  setTimeout(()=>{
+   if(!d.isConnected)return;d.remove();
+   // chaque tape est rapprochée du clic le plus proche ; on ignore les 2 premiers clics (le temps de prendre le rythme)
+   const diffs=taps.map(t=>{const k=Math.round((t-p0)/(gap*1000));return k>=2&&k<N?(t-p0-k*gap*1000):null}).filter(v=>v!=null&&v>-150&&v<500).sort((a,b)=>a-b);
+   if(diffs.length<4){$('calR').textContent='Pas assez de tapes pour mesurer. Réessaie en tapant à chaque clic.';return}
+   const med=diffs[diffs.length>>1],lat=Math.max(0,Math.min(.5,med/1000));
+   LS.set('btLat',String(lat));setHp('2');
+  },800+N*gap*1000+500);
+ };
+ // mise à jour régulière de la fiche
+ const tick=()=>{
+  const s=window.kState?window.kState():null;if(!s)return;
+  const ly=s.nLines>0;$('rLyI').textContent=ly?'✓':'○';$('rLyI').classList.toggle('ok',ly);
+  $('rLy').textContent=ly?(s.song+' — '+(s.synced?'paroles qui défilent':'paroles fixes')):'Choisis une chanson';
+  $('rMuI').textContent=s.music?'✓':'○';$('rMuI').classList.toggle('ok',s.music);
+  $('rMu').textContent=s.music?(s.yt?'Version YouTube prête':'Fichier audio prêt'):'Pas encore chargée';
+ };
+ setInterval(tick,800);tick();
+ if(LS.get('micIntro')==='1')$('rMi').textContent='Déjà expliqué : ton téléphone te le demandera si besoin';
+ if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'microphone'}).then(p=>{const f=()=>{$('rMi').textContent=p.state==='granted'?'Autorisé':p.state==='denied'?'Bloqué : autorise-le dans les réglages du site':$('rMi').textContent;$('rMiI').classList.toggle('ok',p.state==='granted')};f();p.onchange=f}).catch(()=>{});
+}
+
+// ---------- après une prise : écran de résultat (réécouter, partager une image, rechanter)
+{
+ const $=id=>document.getElementById(id);
+ const title=()=>{const s=window.kState?window.kState().song:'';return s&&s!=='Ma reprise'?s:'une chanson'};
+ const link=()=>location.origin+location.pathname+'?chanson='+encodeURIComponent(title()==='une chanson'?'':title());
+ // image 1080×1920 : aucun son, aucune parole, aucune image YouTube — juste le titre
+ const card=()=>new Promise(ok=>{
+  const c=document.createElement('canvas');c.width=1080;c.height=1920;const g=c.getContext('2d');
+  const bg=g.createLinearGradient(0,0,1080,1920);bg.addColorStop(0,'#1a0b12');bg.addColorStop(.55,'#0b0a10');bg.addColorStop(1,'#2a0f1e');g.fillStyle=bg;g.fillRect(0,0,1080,1920);
+  const glow=g.createRadialGradient(540,1500,50,540,1500,900);glow.addColorStop(0,'rgba(255,77,141,.45)');glow.addColorStop(1,'rgba(255,77,141,0)');g.fillStyle=glow;g.fillRect(0,0,1080,1920);
+  const F='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';g.textAlign='center';
+  g.fillStyle='#ffb347';g.font='800 64px '+F;g.fillText('🎤 J’ai chanté',540,640);
+  const t=title(),gr=g.createLinearGradient(140,0,940,0);gr.addColorStop(0,'#ff4d8d');gr.addColorStop(1,'#ffb347');g.fillStyle=gr;g.font='900 96px '+F;
+  const words=t.split(' '),rows=[];let row='';for(const w of words){const tr=row?row+' '+w:w;if(g.measureText(tr).width>900&&row){rows.push(row);row=w}else row=tr}rows.push(row);
+  rows.slice(0,4).forEach((r,i)=>g.fillText(r,540,800+i*118));
+  g.fillStyle='#f4f1f8';g.font='600 56px '+F;g.fillText('Et toi, tu chantes quoi ?',540,1320);
+  g.fillStyle='#9b94a9';g.font='500 40px '+F;g.fillText(new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}),540,1400);
+  g.fillStyle='#f4f1f8';g.font='700 44px '+F;g.fillText(location.host,540,1780);
+  c.toBlob(b=>ok(b),'image/jpeg',.9);
+ });
+ const share=async()=>{
+  const blob=await card(),file=new File([blob],'karaoke.jpg',{type:'image/jpeg'}),url=link(),text='J’ai chanté '+title()+'. Et toi, tu chantes quoi ?';
+  try{
+   if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text,url});return}
+   if(navigator.share){await navigator.share({text,url});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);$('st').textContent='Lien copié.'}catch(e){}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='karaoke.jpg';a.click();
+ };
+ const show=()=>{
+  if(document.querySelector('.sheet'))return;
+  const d=document.createElement('div');d.className='sheet';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','resT');
+  d.innerHTML='<div class="sheetb"><div class="sheeti" aria-hidden="true">🎉</div><h3 id="resT">Bravo !</h3><p>Ta prise sur <b></b> est enregistrée sur ce téléphone.</p><p id="resS" class="s"></p><button class="p wide" id="resP">▶ Réécouter</button><button class="wide" id="resSh">Partager une image</button><button class="wide" id="resA">Rechanter</button><button class="wide ghost" id="resX">Fermer</button></div>';
+  d.querySelector('b').textContent=title();document.body.appendChild(d);
+  const close=()=>d.remove(),upd=()=>{$('resS')&&($('resS').innerHTML=$('psc').innerHTML)};upd();const iv=setInterval(()=>{if(!d.isConnected)return clearInterval(iv);upd()},600);
+  d.querySelector('#resP').onclick=()=>{close();$('bP').click()};
+  d.querySelector('#resSh').onclick=share;
+  d.querySelector('#resA').onclick=()=>{close();$('bR').click()};
+  d.querySelector('#resX').onclick=close;d.onclick=e=>{if(e.target===d)close()};
+  d.querySelector('#resP').focus();
+ };
+ new MutationObserver(()=>{if(/^Prise enregistrée/.test($('st').textContent))setTimeout(show,400)}).observe($('st'),{childList:true,characterData:true,subtree:true});
+ // arrivée par un lien partagé : la chanson est cherchée directement
+ const q=new URLSearchParams(location.search).get('chanson');
+ if(q){$('q').value=q;setTimeout(()=>{const f=$('sf');f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true}));$('st').textContent='On t’a lancé un défi : '+q+'. À toi !'},600)}
 }
