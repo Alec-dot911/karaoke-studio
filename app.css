@@ -276,3 +276,6 @@ body.duo #all p.l.s1{font-style:italic}
 .tapbig{min-height:140px!important;font-size:24px!important}
 
 button.ghost{background:transparent;border-color:transparent;color:var(--dim)}
+
+/* sous-titre d'étape */
+.sub{margin:-6px 0 12px}
