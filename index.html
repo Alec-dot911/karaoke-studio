@@ -84,7 +84,15 @@
 </section>
 
 <section class="card">
- <h2><i>3</i>Chante</h2>
+ <h2><i>3</i>Prêt à chanter ?</h2>
+ <div class="ready" id="ready">
+  <button class="rl" data-go="1"><span class="ri" id="rLyI">○</span><span class="rt"><b>Paroles</b><small id="rLy">Choisis une chanson</small></span><span class="rc">Changer</span></button>
+  <button class="rl" data-go="2"><span class="ri" id="rMuI">○</span><span class="rt"><b>Musique</b><small id="rMu">Pas encore chargée</small></span><span class="rc">Changer</span></button>
+  <div class="rl"><span class="ri" aria-hidden="true">🎧</span><span class="rt"><b>Écouteurs</b><small id="rHp">Sans écouteurs, le micro capte aussi la musique</small></span></div>
+  <div class="seg" role="radiogroup" aria-label="Écouteurs"><button data-hpc="0" role="radio">Aucun</button><button data-hpc="1" role="radio">Filaires</button><button data-hpc="2" role="radio">Sans fil</button></div>
+  <div id="calw" hidden><button id="bCal" class="wide">Régler le décalage des écouteurs sans fil (10 s)</button><p class="s" id="calR"></p></div>
+  <div class="rl"><span class="ri" id="rMiI" aria-hidden="true">🎤</span><span class="rt"><b>Micro</b><small id="rMi">Sera demandé au moment d’enregistrer</small></span></div>
+ </div>
  <button id="bR" class="r wide" style="min-height:60px;font-size:18px">● Enregistrer</button>
  <button id="bL" class="wide">▶ Écouter avec les paroles</button>
  <label class="chk"><input type="checkbox" id="pg" checked> Guide de justesse pendant la prise <small>Affiche la note que tu chantes. Vert : bien centrée. Orange : entre deux notes. Plus précis avec un casque.</small></label>
