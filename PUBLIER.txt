@@ -1,2 +1,2 @@
 Modifier ce fichier déclenche une publication du site sur Netlify (15 crédits).
-Dernière publication : 2026-12-07 — finitions (fiche Prêt à chanter, écran résultat et partage, décalage écouteurs sans fil, retouches du designer)
+Dernière publication : 2026-12-07 — textes plus clairs : étape 2 « La version sans voix »
