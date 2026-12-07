@@ -221,3 +221,14 @@ body.live #all::before{height:12%}
 @media (max-height:700px){
  body.live.ytlive #pgw{position:absolute;left:0;right:0;margin:0;bottom:calc(14px + env(safe-area-inset-bottom) + 56px + 12px);pointer-events:none;z-index:1}
 }
+
+/* ---------- 0.5 un seul message, en bas, près des boutons */
+#st,#yst,#tst,#jst,#vp,#cst,#cstt{display:none!important}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:100;max-width:520px;margin:0 auto;padding:12px 16px 12px 42px;border-radius:14px;background:#1d1a26;color:#f4f1f8;font-size:15px;line-height:1.35;box-shadow:0 8px 30px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08);opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s,transform .2s}
+#toast::before{content:"✓";position:absolute;left:15px;top:11px;font-weight:800;color:#5ee6a8}
+#toast.bad{background:#2a1418;box-shadow:0 8px 30px rgba(0,0,0,.45),0 0 0 1px rgba(255,138,138,.35)}
+#toast.bad::before{content:"!";color:#ff8a8a;left:18px}
+#toast.wait::before{content:"…";color:#ffb347}
+#toast.on{opacity:1;transform:none;pointer-events:auto}
+/* pendant le chant, au-dessus des boutons Pause / Terminer */
+body.live #toast{bottom:calc(14px + env(safe-area-inset-bottom) + 76px)}
