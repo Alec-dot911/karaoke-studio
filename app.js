@@ -37,7 +37,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // ---------- recherche des paroles : titre, artiste ou lien YouTube ; plusieurs essais avant d'abandonner
 async function getJ(url,ms=9000){
  let last;
- for(const u of [url,'https://corsproxy.io/?url='+encodeURIComponent(url)]){
+ for(const u of [url]){
   try{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);const r=await fetch(u,{signal:c.signal});clearTimeout(t);if(r.ok)return await r.json();last=new Error('code '+r.status)}
   catch(e){last=e.name==='AbortError'?new Error('délai dépassé'):e}
  }
@@ -55,7 +55,6 @@ function cleanTitle(t,author=''){
 const ytIdOf=v=>{const m=String(v).match(/(?:youtube\.com\/(?:watch\?.*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);return m&&m[1]};
 async function ytInfo(id){
  const w='https://www.youtube.com/watch?v='+id;
- try{const j=await getJ('https://noembed.com/embed?url='+encodeURIComponent(w));if(j.title)return j}catch(e){}
  return await getJ('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(w));
 }
 function lyrRank(x,want){
@@ -338,25 +337,11 @@ async function ytLoad(id,title){
 async function getJSON(u,ms=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 const unent=s=>{const t=document.createElement('textarea');t.innerHTML=s;return t.value};
 // Recherche : plusieurs sources lancées en même temps, la première qui répond gagne
-const PROX=[u=>'https://corsproxy.io/?url='+encodeURIComponent(u),u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)];
 const tmo=(pr,ms)=>Promise.race([pr,new Promise((_,ko)=>setTimeout(()=>ko(new Error('délai')),ms))]);
 const okList=l=>{if(!l||!l.length)throw new Error('vide');return l};
-const secs=t=>{if(typeof t==='number')return t;const p=String(t||'').split(':').map(Number);return p.reduce((a,v)=>a*60+v,0)||0};
-function findVR(o,out=[]){if(!o||typeof o!=='object')return out;if(o.videoRenderer&&o.videoRenderer.videoId)out.push(o.videoRenderer);else for(const k in o)findVR(o[k],out);return out}
-const fromVR=d=>okList(findVR(d).map(v=>({id:v.videoId,t:(v.title?.runs||[]).map(r=>r.text).join('')||v.title?.simpleText||'',a:v.ownerText?.runs?.[0]?.text||'',d:secs(v.lengthText?.simpleText)})));
-async function getText(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.text()}
 function ytSources(q){
- const S=[],key=$('ykey').value.trim();
  // recherche officielle via notre fonction Netlify (clé gardée côté serveur, cache 30 jours)
- S.push(async()=>{const j=await getJSON('/api/yt-search?q='+encodeURIComponent(q),4000);return okList(j.items)});
- if(key)S.push(async()=>{const j=await getJSON('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key),9000);return okList((j.items||[]).map(x=>({id:x.id.videoId,t:unent(x.snippet.title),a:unent(x.snippet.channelTitle)})))});
- // page de résultats YouTube lue via un relais (le navigateur ne peut pas la lire directement)
- const page='https://www.youtube.com/results?hl=fr&sp=EgIQAQ%253D%253D&search_query='+encodeURIComponent(q);
- for(const P of PROX)S.push(async()=>{const h=await getText(P(page)),m=h.match(/ytInitialData\s*=\s*(\{.+?\});\s*<\/script>/s);if(!m)throw new Error('page');return fromVR(JSON.parse(m[1]))});
- for(const h of ['https://pipedapi.kavin.rocks','https://api.piped.private.coffee','https://pipedapi.adminforge.de'])
-  S.push(async()=>{const j=await getJSON(h+'/search?filter=videos&q='+encodeURIComponent(q),9000);return okList((j.items||[]).filter(x=>x.url&&/v=/.test(x.url)).map(x=>({id:x.url.split('v=')[1].slice(0,11),t:x.title,a:x.uploaderName,d:x.duration})))});
- for(const h of ['https://inv.nadeko.net','https://invidious.nerdvpn.de','https://yewtu.be'])
-  S.push(async()=>{const j=await getJSON(h+'/api/v1/search?type=video&q='+encodeURIComponent(q),9000);return okList(j.filter(x=>x.videoId).map(x=>({id:x.videoId,t:x.title,a:x.author,d:x.lengthSeconds})))});
+ const S=[async()=>{const j=await getJSON('/api/yt-search?q='+encodeURIComponent(q),4000);return okList(j.items)}];
  return S.map(f=>tmo(f(),12000));
 }
 // note chaque résultat : on veut l'instru du bon titre, de la bonne durée
@@ -385,12 +370,12 @@ async function ytSearch(base,want={}){
  $('ytr').innerHTML='<details><summary>Pas la bonne version ? En choisir une autre</summary>'+ytFound.map((x,i)=>'<button class="it'+(i?'':' y')+'" data-y="'+i+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.a||'')+(x.d?', '+fmt(x.d):'')+'</small></span><span class="tag'+(i?'':' y')+'">'+(i?'Choisir':'Choisie')+'</span></button>').join('')+'</details>';
  ytLoad(best.id,best.t);
 }
+// l'ancienne version gardait une clé YouTube dans le navigateur : on l'efface
+try{localStorage.removeItem('ytKey')}catch(e){}
 const wantNow=()=>picked?{title:song.split(' - ').slice(1).join(' - '),dur:target}:{};
 $('bYt').onclick=()=>{const b=(picked?song.replace(/ - /,' '):$('q').value).trim();if(!b)return yst('Cherche d’abord ton titre à l’étape 1.');ytSearch(b,wantNow())};
 $('ytr').onclick=e=>{const b=e.target.closest('[data-y]');if(!b)return;const x=ytFound[+b.dataset.y];$('ytr').querySelectorAll('[data-y]').forEach((it,i)=>{const on=i===+b.dataset.y,t=it.querySelector('.tag');t.textContent=on?'Choisie':'Choisir';t.classList.toggle('y',on);it.classList.toggle('y',on)});pvStop();if(x.id===ytId&&ytOn())return pvStart();ytAfter=pvStart;ytLoad(x.id,x.t)};
 $('bYl').onclick=()=>{const v=$('ylk').value.trim(),m=v.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/)||v.match(/^([\w-]{11})$/);if(!m)return yst('Lien YouTube non reconnu.');ytLoad(m[1],'')};
-try{$('ykey').value=localStorage.getItem('ytKey')||''}catch(e){}
-$('ykey').onchange=()=>{try{localStorage.setItem('ytKey',$('ykey').value.trim())}catch(e){}};
 $('sf').onsubmit=e=>{e.preventDefault();search($('q').value)};
 $('res').onclick=e=>{const b=e.target.closest('.it');if(b)pickSong(found[+b.dataset.i])};
 function pickSong(x){
